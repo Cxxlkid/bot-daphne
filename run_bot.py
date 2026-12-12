@@ -1,0 +1,205 @@
+"""Lance le bot.
+
+Usage :
+    .venv\\Scripts\\python run_bot.py                 (mode réel)
+    .venv\\Scripts\\python run_bot.py --observation   (aucun clic : le bot dit ce qu'il ferait)
+
+Touches : F8 = pause / reprise, F9 = arrêt (aussi Ctrl+C dans la console).
+Réglages : config.json. Journal : logs/. Ce que le bot apprend du mini-jeu :
+calibration.json.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import time
+from pathlib import Path
+
+import cv2
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except AttributeError:
+    pass
+
+from app.bot import config as config_mod  # noqa: E402
+from app.bot.calibration import Calibration  # noqa: E402
+from app.bot.disarm_runner import run_disarm  # noqa: E402
+from app.bot.hotkeys import Hotkeys  # noqa: E402
+from app.bot.machine import Bot  # noqa: E402
+from app.bot.motion import MotionDetector  # noqa: E402
+from app.bot.stats import Stats  # noqa: E402
+from app.core.capture import GameCapture  # noqa: E402
+from app.core.input import Mouse, key_press  # noqa: E402
+from app.core.layout import Box  # noqa: E402
+from app.core.window import bring_to_front, is_foreground, visible_fraction  # noqa: E402
+from app.vision.screens import Screen, classify  # noqa: E402
+
+LOOP_S = 0.1
+STATUS_EVERY_S = 60.0
+WINDOW_CHECK_S = 5.0
+
+log = logging.getLogger("bot")
+
+
+def setup_logging(log_dir: Path) -> Path:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    path = log_dir / f"bot_{time.strftime('%Y%m%d_%H%M%S')}.log"
+    fmt = logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S")
+    fh = logging.FileHandler(path, encoding="utf-8")
+    fh.setFormatter(fmt)
+    sh = logging.StreamHandler(sys.stdout)
+    sh.setFormatter(fmt)
+    log.setLevel(logging.INFO)
+    log.addHandler(fh)
+    log.addHandler(sh)
+    return path
+
+
+class GameActuator:
+    """Clics et touches dans le jeu ; en observation, on ne fait que les noter."""
+
+    def __init__(self, cap: GameCapture, mouse: Mouse, observe: bool):
+        self.cap, self.mouse, self.observe = cap, mouse, observe
+
+    def click(self, name: str, box: Box) -> None:
+        w, h = self.cap.size
+        x, y = box.center_px(w, h)
+        if self.observe:
+            log.info("  (observation) clic « %s » en (%d, %d)", name, x, y)
+            return
+        if not is_foreground(self.cap.window.hwnd):
+            bring_to_front(self.cap.window.hwnd)
+            time.sleep(0.2)
+        log.info("  clic « %s »", name)
+        self.mouse.click(x, y)
+
+    def key(self, name: str) -> None:
+        if self.observe:
+            log.info("  (observation) touche %s", name)
+            return
+        log.info("  touche %s", name)
+        key_press(name)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--observation", action="store_true",
+                    help="aucun clic, aucune touche : le bot note ce qu'il ferait")
+    args = ap.parse_args()
+    observe = args.observation
+
+    log_dir = ROOT / "logs"
+    log_path = setup_logging(log_dir)
+    try:
+        cfg = config_mod.load()
+    except ValueError as e:
+        log.error("Réglages invalides : %s", e)
+        return
+    calib = Calibration()
+    stats = Stats()
+    cap = GameCapture(cfg.game_window_title)
+    mouse = Mouse(cap.window)
+    act = GameActuator(cap, mouse, observe)
+    motion = MotionDetector()
+    hotkeys = Hotkeys(cfg.hotkeys)
+    incidents = log_dir / "incidents"
+    last_frame = None
+
+    def save_incident(reason: str) -> None:
+        if last_frame is None or not cfg.debug_save_screens:
+            return
+        incidents.mkdir(parents=True, exist_ok=True)
+        safe = "".join(ch if ch.isalnum() else "_" for ch in reason)[:40]
+        path = incidents / f"{time.strftime('%Y%m%d_%H%M%S')}_{safe}.jpg"
+        cv2.imwrite(str(path), last_frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        log.info("  capture enregistrée : %s", path.name)
+
+    def disarm():
+        res = run_disarm(cap, mouse, cfg, calib, log_dir / "disarm", observe=observe)
+        log.info("  %s", calib.summary())
+        return res
+
+    now = time.perf_counter()
+    bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now)
+
+    w, h = cap.size
+    log.info("Bot lancé%s. Jeu %d×%d. Journal : %s", " en OBSERVATION (aucun clic)" if observe else "",
+             w, h, log_path.name)
+    log.info("Étage(s) %s, ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
+             cfg.floors, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
+    log.info("Mini-jeu : %s", calib.summary())
+    if not observe:
+        bring_to_front(cap.window.hwnd)
+        for i in (3, 2, 1):
+            log.info("Départ dans %d s… (lâche la souris)", i)
+            time.sleep(1)
+
+    last_status = last_window_check = time.perf_counter()
+    try:
+        while not bot.stopped:
+            t_loop = time.perf_counter()
+            for action in hotkeys.poll():
+                if action == "stop":
+                    bot.stop("touche d'arrêt")
+                elif action == "start_pause":
+                    if bot.paused:
+                        mouse.last_set = None
+                        bot.resume(t_loop)
+                    else:
+                        bot.pause("touche pause", t_loop, capture=False)
+            if bot.stopped:
+                break
+
+            if t_loop - last_window_check > WINDOW_CHECK_S:
+                last_window_check = t_loop
+                try:
+                    cap.refresh_window()
+                    mouse.window = cap.window
+                except RuntimeError as e:
+                    bot.pause(str(e), t_loop, capture=False)
+                if not bot.paused and visible_fraction(cap.window) < 0.9:
+                    log.warning("  le jeu est en partie recouvert par une autre fenêtre")
+
+            if not observe and not bot.paused:
+                if cfg.pause_on_mouse_move and mouse.user_moved():
+                    mouse.last_set = None
+                    bot.pause("souris bougée", t_loop, capture=False)
+                elif not is_foreground(cap.window.hwnd):
+                    bot.pause("le jeu n'est plus au premier plan", t_loop, capture=False)
+
+            frame = cap.grab()
+            if frame is None:
+                time.sleep(0.01)
+                continue
+            last_frame = frame
+            st = classify(frame)
+            now = time.perf_counter()
+            if st.screen == Screen.EXPLORATION:
+                motion.update(frame, now)
+            bot.step(now, st, motion.idle_for(now))
+
+            if now - last_status > STATUS_EVERY_S:
+                last_status = now
+                log.info("--- %s | minimap : écart max %.1f (seuil %.1f)%s", stats.summary(),
+                         motion.take_max_diff(), motion.threshold,
+                         f" | EN PAUSE : {bot.paused}" if bot.paused else "")
+                stats.save(log_dir / "stats.json")
+
+            spent = time.perf_counter() - t_loop
+            if spent < LOOP_S:
+                time.sleep(LOOP_S - spent)
+    except KeyboardInterrupt:
+        bot.stop("Ctrl+C")
+    finally:
+        cap.close()
+        stats.save(log_dir / "stats.json")
+        log.info("Fin. %s", stats.summary())
+        log.info("Mini-jeu : %s", calib.summary())
+
+
+if __name__ == "__main__":
+    main()

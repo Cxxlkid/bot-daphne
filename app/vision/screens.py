@@ -28,6 +28,7 @@ class Screen(str, Enum):
     WHO_OPENS = "coffre_qui_ouvre"
     DISARM = "desamorcage"
     REWARD = "recompense"
+    MAP = "grande_carte"
     UNKNOWN = "inconnu"
 
 
@@ -102,4 +103,6 @@ def classify(frame: np.ndarray) -> ScreenState:
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
         return ScreenState(Screen.EXPLORATION, sc)
+    if ok("map_close") and ok("map_floors"):
+        return ScreenState(Screen.MAP, sc)
     return ScreenState(Screen.UNKNOWN, sc)

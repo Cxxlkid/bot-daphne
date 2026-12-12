@@ -103,4 +103,8 @@ T = {
     "no_treasure":    Template("no_treasure",    Box("center", -175, 8, 350, 32), 0.6),
     # Sélection du donjon : sous-titre « Dungeon Select ».
     "dungeon_select": Template("dungeon_select", Box("top_center", -78, 100, 156, 26)),
+    # Grande carte (ouverte par un clic sur la minimap) : « × Close » et
+    # « ▲ Floors ▼ » en bas. Le bot ne l'utilise pas : il la ferme.
+    "map_close":      Template("map_close",      Box("center", -60, 482, 90, 26)),
+    "map_floors":     Template("map_floors",     Box("center", -186, 352, 128, 30)),
 }

@@ -23,13 +23,11 @@ Usage :
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import time
 from pathlib import Path
 
 import cv2
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -38,6 +36,7 @@ try:
 except AttributeError:
     pass
 
+from app.bot.disarm_record import Recording, capture_phase, reaction_frames  # noqa: E402
 from app.bot.disarm_solver import DisarmSolver, Phase, brake_distance  # noqa: E402
 from app.core.capture import GameCapture  # noqa: E402
 from app.core.input import Mouse  # noqa: E402
@@ -45,43 +44,9 @@ from app.core.layout import DISARM_BAR, DISARM_BUTTON  # noqa: E402
 from app.core.window import bring_to_front, is_foreground  # noqa: E402
 from app.vision.disarm_gauge import read_gauge  # noqa: E402
 
-STRIP_ROWS = 8            # comme tools/recorder.py
 WAIT_AFTER_CLICK_S = 6.0  # temps max d'observation après le clic
 NO_PASS_TIMEOUT_S = 12.0  # sans passage sûr au bout de ce temps : on laisse la main
 OUT_ROOT = ROOT / "captures" / "disarm_live"
-
-
-class Recording:
-    """Lectures de la jauge, au format de tools/recorder.py."""
-
-    def __init__(self, t0: float, bar_w: int):
-        self.t0, self.bar_w = t0, bar_w
-        self.t: list[float] = []
-        self.cursor: list[float] = []
-        self.zones: list[list[tuple[int, int]]] = []
-        self.strips: list[np.ndarray] = []
-        self.clicks: list[tuple[float, int, int]] = []
-
-    def add(self, t: float, reading, bar_img: np.ndarray) -> None:
-        self.t.append(t - self.t0)
-        self.cursor.append(np.nan if reading.cursor_x is None else reading.cursor_x)
-        self.zones.append(reading.zones)
-        self.strips.append(cv2.resize(bar_img, (bar_img.shape[1], STRIP_ROWS),
-                                      interpolation=cv2.INTER_AREA))
-
-    def save(self, base: Path, events: list, info: dict) -> None:
-        base.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            f"{base}.npz",
-            t=np.array(self.t), cursor=np.array(self.cursor),
-            strips=np.array(self.strips, dtype=np.uint8) if self.strips else np.zeros((0,)),
-            zones=np.array(json.dumps(self.zones)),
-            clicks=np.array([(ct - self.t0, x, y) for ct, x, y in self.clicks], dtype=float),
-        )
-        info = dict(info, events=[{"kind": e.kind, "t": round(e.t - self.t0, 4), **e.data}
-                                  for e in events])
-        Path(f"{base}.json").write_text(json.dumps(info, indent=2, default=str),
-                                        encoding="utf-8")
 
 
 def is_easy(solver: DisarmSolver) -> tuple[bool, str]:
@@ -96,37 +61,6 @@ def is_easy(solver: DisarmSolver) -> tuple[bool, str]:
               f"visée à {off:.1f} px du centre, arrêts possibles ±{p.spread:.1f} px, "
               f"pire cas {worst:.1f} px pour une fenêtre de {window:.1f} px")
     return worst <= window, detail
-
-
-def capture_phase(rec: "Recording") -> float | None:
-    """Retard (ms) de la capture vue juste avant le clic par rapport à la
-    grille régulière des images du jeu (ajustée sur les 40 images d'avant).
-    Sert à chercher si le moment du clic décide de la réaction (0 ou 1 image)."""
-    if not rec.clicks:
-        return None
-    t = np.array(rec.t)
-    i = int(np.searchsorted(t, rec.clicks[0][0] - rec.t0, side="right")) - 1
-    seg = t[max(0, i - 40):i + 1]
-    if len(seg) < 10:
-        return None
-    n = np.concatenate(([0], np.cumsum(np.maximum(1, np.round(np.diff(seg) / (1 / 60))))))
-    slope, icpt = np.polyfit(n, seg, 1)
-    resid = seg - (slope * n + icpt)
-    return float((resid[-1] - resid.min()) * 1000)
-
-
-def reaction_frames(rec: "Recording", step: float, direction: int) -> int | None:
-    """Nombre d'images encore à pleine vitesse après le clic (0, 1…)."""
-    if not rec.clicks:
-        return None
-    t = np.array(rec.t)
-    c = np.array(rec.cursor)
-    i = int(np.searchsorted(t, rec.clicks[0][0] - rec.t0, side="right"))
-    r = 0
-    while i + r < len(c) and not np.isnan(c[i + r]) and \
-            abs((c[i + r] - c[i + r - 1]) * direction - step) <= 1.6:
-        r += 1
-    return r
 
 
 def report(events: list, outcome: str) -> str:

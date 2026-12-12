@@ -397,6 +397,14 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
   - 3 à 5 ms par écran.
   - Spd et Auto, allumés ou éteints, sont bien lus.
 - Phase 4 : solveur **testé en jeu le 12/12** : modèle « freinage », 8 clics sur 8 réussis (§5.3 quater). Restent les coffres les plus durs et l'enchaînement Open → qui ouvre → récompenses.
+- Phase 3 + 4 : **machine à états écrite** (`app/bot/machine.py`, lancée par `run_bot.py`, réglages dans `config.json`) :
+  - tous les écrans du cycle, plus la grande carte (fermée avec Échap) ;
+  - anti-rebond de 0,3 s, garde-fous et pauses ;
+  - F8 met en pause ou relance, F9 arrête ;
+  - journal dans `logs/` ;
+  - module mini-jeu de production (`app/bot/disarm_runner.py`) : 2 essais, pari sur les coffres durs, entraînement sur le décalage du clic (`calibration.json`) ;
+  - 16 tests sur écrans simulés (`tests/test_machine.py`) ;
+  - reste à faire : le mode observation en jeu (`run_bot.py --observation`), puis le mode réel.
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.

@@ -1,0 +1,103 @@
+"""Ce que le bot apprend du mini-jeu au fil des coffres (calibration.json).
+
+Après un clic, le jeu réagit à l'image suivante (r = 0) ou une image plus
+tard (r = 1), sans qu'on sache encore pourquoi (§5.3 quater). En mode
+entraînement, le bot décale volontairement son clic de 0, 4, 8 ou 12 ms
+après l'image vue, et note la réaction obtenue pour chaque décalage. Si un
+décalage donne toujours la même réaction, la réaction est « maîtrisée » :
+le bot vise alors l'arrêt exact, et les coffres les plus durs deviennent sûrs.
+
+Le fichier est propre à chaque PC (non versionné).
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CALIBRATION_PATH = ROOT / "calibration.json"
+
+OFFSETS_MS = (0, 4, 8, 12)
+MASTER_MIN_SAMPLES = 12      # clics minimum sur un décalage avant de lui faire confiance
+MASTER_MIN_SHARE = 0.95      # part minimale de la même réaction
+BRAKE_KEEP = 50              # mesures de freinage gardées par vitesse
+
+# Point de départ : les 8 clics du bot du 12/12 (sans décalage).
+SEED = {"reactions": {"0": {"0": 5, "1": 3}}, "brake": {}}
+
+
+class Calibration:
+    def __init__(self, path: Path = CALIBRATION_PATH, rng: random.Random | None = None):
+        self.path = path
+        self.rng = rng or random.Random()
+        self.data = json.loads(json.dumps(SEED))
+        if path.exists():
+            try:
+                loaded = json.loads(path.read_text(encoding="utf-8"))
+                self.data["reactions"].update(loaded.get("reactions", {}))
+                self.data["brake"].update(loaded.get("brake", {}))
+            except (OSError, ValueError):
+                pass   # fichier abîmé : on repart du point de départ
+
+    # --------------------------------------------------------------- réaction
+    def counts(self, offset_ms: int) -> tuple[int, int]:
+        c = self.data["reactions"].get(str(offset_ms), {})
+        return int(c.get("0", 0)), int(c.get("1", 0))
+
+    def record_reaction(self, offset_ms: int, r: int) -> None:
+        if r not in (0, 1):
+            return   # 2 images ou plus : mesure douteuse, on ne l'apprend pas
+        c = self.data["reactions"].setdefault(str(offset_ms), {})
+        c[str(r)] = int(c.get(str(r), 0)) + 1
+
+    def mastered(self) -> tuple[int, int] | None:
+        """(décalage, réaction) si un décalage donne toujours la même réaction."""
+        best = None
+        for off in OFFSETS_MS:
+            n0, n1 = self.counts(off)
+            n = n0 + n1
+            if n < MASTER_MIN_SAMPLES:
+                continue
+            r, k = (0, n0) if n0 >= n1 else (1, n1)
+            share = k / n
+            if share >= MASTER_MIN_SHARE and (best is None or share > best[2]):
+                best = (off, r, share)
+        return (best[0], best[1]) if best else None
+
+    def preferred_reaction(self, offset_ms: int) -> int:
+        """Réaction la plus fréquente pour ce décalage (0 si on ne sait pas)."""
+        n0, n1 = self.counts(offset_ms)
+        return 1 if n1 > n0 else 0
+
+    def choose_offset(self, training: bool) -> int:
+        m = self.mastered()
+        if m is not None and not training:
+            return m[0]
+        if training:
+            return self.rng.choice(OFFSETS_MS)
+        return 0
+
+    # --------------------------------------------------------------- freinage
+    def record_brake(self, step_frac: float, brake_frac: float) -> None:
+        key = f"{step_frac:.4f}"
+        lst = self.data["brake"].setdefault(key, [])
+        lst.append(round(brake_frac, 5))
+        del lst[:-BRAKE_KEEP]
+
+    # ----------------------------------------------------------------- disque
+    def save(self) -> None:
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
+        os.replace(tmp, self.path)
+
+    def summary(self) -> str:
+        parts = []
+        for off in OFFSETS_MS:
+            n0, n1 = self.counts(off)
+            if n0 + n1:
+                parts.append(f"{off} ms : {n0}×r0 / {n1}×r1")
+        m = self.mastered()
+        state = f"maîtrisée ({m[0]} ms → r={m[1]})" if m else "pas encore maîtrisée"
+        return f"réaction {state} ; " + ", ".join(parts)

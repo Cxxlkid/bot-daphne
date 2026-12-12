@@ -70,3 +70,43 @@ DISARM_BUTTON = Box("center", -45, 87, 90, 90)
 # Bouton « × » (annuler). Le bot ne l'utilise JAMAIS en production : sur un
 # coffre lâché par un ennemi, il ferait disparaître le coffre.
 DISARM_CANCEL = Box("center", -248, 193, 60, 60)
+
+# --------------------------------------------------------------------------
+# Boutons cliqués par la machine à états (référence 1080p, centre de l'écran).
+# Mesurés sur les captures de référence et vérifiés avec les clics enregistrés
+# des séances du 12/12 (tools/check_layout.py dessine tout sur des captures).
+
+# Exploration : icônes sous la minimap (mêmes zones que les modèles).
+ICON_CHEST = Box("top_right", -61, 225, 36, 36)
+ICON_EXIT = Box("top_right", -61, 177, 36, 36)
+
+# Sélection du donjon : boutons d'étage, du haut vers le bas (B1F, B2F…).
+FLOOR_BUTTONS = [
+    Box("center", 39, -24, 200, 40),    # 1er bouton (B1F)
+    Box("center", 39, 36, 200, 40),     # 2e bouton (B2F)
+]
+
+# Combat : boutons Spd et Auto (mêmes zones que la lecture de leur couleur).
+BATTLE_SPD = Box("center", -295, 155, 40, 48)
+BATTLE_AUTO = Box("center", 250, 155, 44, 48)
+
+# Coffre : bouton « Open » (celui du haut). « Do nothing » n'est jamais cliqué.
+CHEST_OPEN = Box("center", -60, 297, 120, 30)
+
+# « Who will open it? » : cartes des persos, grille 3×2 numérotée
+#  1 | 2 | 3
+#  4 | 5 | 6
+_SLOT_X = (-173, 2, 177)
+_SLOT_Y = (246, 369)
+OPENER_SLOTS = {
+    1 + col + 3 * row: Box("center", _SLOT_X[col] - 40, _SLOT_Y[row] - 25, 80, 50)
+    for row in range(2) for col in range(3)
+}
+
+# Récompense : n'importe où dans le panneau fait avancer ; on vise le bas du
+# panneau, loin de l'image de l'objet.
+REWARD_PANEL = Box("center", -40, 100, 80, 40)
+
+# Minimap (au-dessus des 4 icônes), centrée sur le groupe : elle défile quand
+# on avance et tourne quand on pivote. Sert à détecter l'immobilité.
+MINIMAP = Box("top_right", -168, 18, 146, 148)

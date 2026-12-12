@@ -1,0 +1,27 @@
+{
+  "game_window_title": "WizardryVariantsDaphne",
+  "floors": [
+    "B1F"
+  ],
+  "floor_rotation": false,
+  "chest_opener_slots": [
+    5,
+    6
+  ],
+  "opener_min_heart": 40,
+  "when_no_opener": "wait",
+  "reward_click_interval_s": 0.5,
+  "idle_detect_s": 3.0,
+  "max_battle_duration_s": 300.0,
+  "stop_after_runs": 0,
+  "stop_after_minutes": 0.0,
+  "pause_on_mouse_move": true,
+  "hotkeys": {
+    "start_pause": "F8",
+    "stop": "F9"
+  },
+  "debug_save_screens": true,
+  "disarm_training": true,
+  "disarm_bet_after_s": 4.0,
+  "disarm_retry_bet_after_s": 20.0
+}

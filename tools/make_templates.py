@@ -6,7 +6,7 @@ viennent des séances enregistrées (dossier captures/, non versionné) ou des
 captures de docs/reference-screens.
 
 Usage :
-    .venv\\Scripts\\python tools\\make_templates.py
+    .venv\\Scripts\\python tools\\make_templates.py [nom_du_modèle …]
 """
 from __future__ import annotations
 
@@ -42,12 +42,17 @@ SOURCES = {
     "reward_auto": S1 / "00056_screen.jpg",
     "no_treasure": REF / "17_message_no_treasure.webp",
     "dungeon_select": S1 / "00001_periodic.jpg",
+    "map_close": ROOT / "captures/watch/2026-12-12_204000/204020_inconnu.jpg",
+    "map_floors": ROOT / "captures/watch/2026-12-12_204000/204020_inconnu.jpg",
 }
 
 
 def main() -> None:
     TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
+    only = set(sys.argv[1:])   # noms de modèles à refaire (tous par défaut)
     for name, src in SOURCES.items():
+        if only and name not in only:
+            continue
         img = cv2.imread(str(src))
         if img is None:
             print(f"!! source introuvable pour {name} : {src}")

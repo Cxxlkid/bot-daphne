@@ -152,6 +152,10 @@ class DisarmSolver:
         self.w = bar_width
         self.k = latency_frames           # modèle « k » uniquement
         self.model = model
+        # Pari (coffres durs) : si on suppose une réaction connue (0 ou 1
+        # image), on vise cet arrêt-là, avec la seule erreur de freinage.
+        # None = viser le milieu des deux arrêts possibles (sûr).
+        self.bet_reaction: int | None = None
         self.safety = safety              # part de la tolérance qu'on s'autorise
         self.tol = edge_tolerance * bar_width
         self.gap = max(3.0, 0.02 * bar_width)   # fusion des morceaux de zone
@@ -298,6 +302,8 @@ class DisarmSolver:
         if self.model == "k":
             return step * self.k, 0.0
         brake = brake_distance(step / self.w) * self.w
+        if self.bet_reaction is not None:
+            return brake + self.bet_reaction * step, BRAKE_ERROR * self.w
         return brake + step / 2, step / 2 + BRAKE_ERROR * self.w
 
     def allowed(self, z: Zone, t: float) -> float:
