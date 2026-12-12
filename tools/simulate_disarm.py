@@ -61,7 +61,7 @@ def run_one(npz: Path, k_true: int, k_solver: int):
     t, c, zones, clicks, w = load(npz)
     t_end = first_human_click(clicks) - 0.02
     gt = truth_zones(t, c, zones, w, t_end)
-    solver = DisarmSolver(w, latency_frames=k_solver)
+    solver = DisarmSolver(w, latency_frames=k_solver, model="k")
     ok = ~np.isnan(c)
     tt, cc = t[ok], c[ok]
     chg = np.concatenate(([0], np.flatnonzero(np.abs(np.diff(cc)) > 0.5) + 1))

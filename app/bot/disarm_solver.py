@@ -2,10 +2,16 @@
 
 Principe (cf. docs/CONCEPTION.md §5) :
 - le curseur avance à vitesse constante, d'un pas fixe par image du jeu (60 i/s) ;
-- quand le bot clique juste après avoir vu l'image n, le jeu retient la
-  position de l'image n + k (k = délai en images, mesuré puis corrigé) ;
-- à chaque nouvelle image, on prédit la position de l'image n + k ; si c'est
-  l'image la plus proche du centre d'une zone ET qu'elle est assez proche, on
+- après un clic, le curseur ne se fige pas net : le jeu réagit à l'image
+  suivante OU une image plus tard (r = 0 ou 1, variable même pour le bot),
+  puis le curseur FREINE sur une distance fixe pour sa vitesse (±1 px,
+  mesurée le 12/12 en direct). C'est la position d'arrêt qui compte ;
+- modèle « freinage » (défaut) : arrêt = vu + sens × (freinage + r × pas).
+  On vise le MILIEU des deux arrêts possibles : quel que soit r, on tombe à
+  ½ pas au plus du point visé ;
+- modèle « k » (ancien, pour la simulation hors jeu) : arrêt = image n + k ;
+- à chaque nouvelle image, on prédit le point d'arrêt ; si c'est le passage le
+  plus proche du centre d'une zone ET que le pire cas reste dans la zone, on
   clique. Sinon on attend un passage plus favorable (le temps est illimité).
 
 Le solveur ne fait aucune entrée lui-même : il reçoit les lectures de la jauge
@@ -25,6 +31,26 @@ FRAME_S = 1 / 60
 # Bordure lumineuse comptée comme réussie au-delà du bord orange, en fraction
 # de la largeur de barre (mesuré : ~7 px sur 763 px).
 EDGE_TOLERANCE = 0.009
+
+# Distance de freinage après le clic, pour chacune des 5 vitesses du jeu.
+# (pas par image, freinage), en fraction de la largeur de barre (763 px en
+# 1440p). Mesuré sur 28 clics (12/12) : ±1 px pour 13,5 / 17 / 22,5 px par
+# image ; les deux vitesses lentes sont moins sûres (début du freinage
+# difficile à distinguer de la vitesse normale).
+BRAKE_TABLE = [
+    (0.0111, 0.0747),   # 8,5 px/image  → ~57 px   (à confirmer)
+    (0.0138, 0.0786),   # 10,5 px/image → ~60 px   (à confirmer)
+    (0.0177, 0.1189),   # 13,5 px/image → 90,7 px
+    (0.0222, 0.1166),   # 16,9 px/image → 89 px
+    (0.0295, 0.1300),   # 22,5 px/image → 99,2 px
+]
+# Marge pour l'erreur sur le freinage lui-même (px de barre 763 → fraction).
+BRAKE_ERROR = 0.0026    # ~2 px
+
+
+def brake_distance(step_frac: float) -> float:
+    """Freinage (fraction de barre) de la vitesse connue la plus proche."""
+    return min(BRAKE_TABLE, key=lambda e: abs(e[0] - step_frac))[1]
 
 
 class Phase(str, Enum):
@@ -58,6 +84,7 @@ class ClickPlan:
     step: float
     predicted_x: float
     zone: Zone
+    spread: float = 0.0     # ± incertitude sur l'arrêt (½ pas en modèle freinage)
 
 
 @dataclass
@@ -119,10 +146,12 @@ class ZoneTracker:
 
 
 class DisarmSolver:
-    def __init__(self, bar_width: int, latency_frames: int = 3,
-                 safety: float = 0.6, edge_tolerance: float = EDGE_TOLERANCE):
+    def __init__(self, bar_width: int, latency_frames: float = 3,
+                 safety: float = 0.6, edge_tolerance: float = EDGE_TOLERANCE,
+                 model: str = "freinage"):
         self.w = bar_width
-        self.k = latency_frames
+        self.k = latency_frames           # modèle « k » uniquement
+        self.model = model
         self.safety = safety              # part de la tolérance qu'on s'autorise
         self.tol = edge_tolerance * bar_width
         self.gap = max(3.0, 0.02 * bar_width)   # fusion des morceaux de zone
@@ -250,18 +279,26 @@ class DisarmSolver:
             return None
         d, step = m
         x = self._fit_x
-        target = x + d * step * self.k
-        # ne jamais viser au-delà d'un rebond
-        if not (step <= target <= self.w - step):
+        offset, spread = self.landing(step)
+        target = x + d * offset
+        # ne jamais viser au-delà d'un rebond (arrêt le plus lointain compris)
+        if not (step <= target - spread and target + spread <= self.w - step):
             return None
         for z in self.tracker.stable:
             dist = target - z.center
-            # Cette image est-elle la plus proche du centre sur ce passage ?
+            # Ce passage est-il le plus proche du centre ?
             if abs(dist) > step / 2 + 0.01:
                 continue
-            if abs(dist) <= self.allowed(z, t):
-                return ClickPlan(t, x, d, step, target, z)
+            if abs(dist) + spread <= self.allowed(z, t):
+                return ClickPlan(t, x, d, step, target, z, spread)
         return None
+
+    def landing(self, step: float) -> tuple[float, float]:
+        """(distance visée depuis la dernière image vue, ± incertitude)."""
+        if self.model == "k":
+            return step * self.k, 0.0
+        brake = brake_distance(step / self.w) * self.w
+        return brake + step / 2, step / 2 + BRAKE_ERROR * self.w
 
     def allowed(self, z: Zone, t: float) -> float:
         """Écart maximal au centre accepté pour cliquer.
@@ -271,9 +308,15 @@ class DisarmSolver:
         un coffre rapide : toujours 7 à 9 px du centre d'une zone de 10 px).
         L'exigence se relâche donc en 2,5 s jusqu'au bord de la zone + une
         partie de la tolérance mesurée, jamais au-delà."""
+        ramp = min(1.0, max(0.0, (t - self._track_start) / 2.5))
+        if self.model == "freinage":
+            # L'incertitude (réaction 0/1 image, erreur de freinage) est déjà
+            # comptée dans le pire cas : on compare à la vraie fenêtre
+            # (zone + bordure), avec la moitié de la bordure au début puis
+            # toute la bordure après 2,5 s.
+            return z.half + (0.5 + 0.5 * ramp) * self.tol
         strict = 0.7 * z.half + 0.3 * self.tol
         relaxed = max(strict, 0.85 * z.half + self.safety * self.tol)
-        ramp = min(1.0, max(0.0, (t - self._track_start) / 2.5))
         return strict + (relaxed - strict) * ramp
 
     def _measure_latency(self, t: float) -> None:
@@ -282,7 +325,8 @@ class DisarmSolver:
             return
         frames = (self._frozen_x - p.x_seen) * p.direction / p.step
         self._event("latency", t, {"frozen_x": self._frozen_x, "frames": round(frames, 2),
-                                   "k_used": self.k})
+                                   "k_used": self.k, "model": self.model,
+                                   "error_px": round((self._frozen_x - p.predicted_x) * p.direction, 1)})
 
     def _event(self, kind: str, t: float, data: dict | None = None) -> None:
         self.events.append(SolverEvent(kind, t, data or {}))

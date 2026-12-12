@@ -113,6 +113,8 @@ Boucle toutes les ~100–150 ms :
 3. action selon *écran × objectif courant* ;
 4. surveillance des délais (chaque état a un délai maximum).
 
+**Anti-rebond (constaté en direct le 12/12)** : pendant les fondus, la reconnaissance voit des écrans parasites pendant 0,1 à 0,4 s. Par exemple « inconnu », ou un faux « combat » d'une image en plein coffre. Un écran n'est donc accepté qu'après **~0,3 s de stabilité** avant qu'on agisse dessus.
+
 Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteurs, horodatage de la dernière action, nombre de relances.
 
 ### 4.2 Écrans reconnus (par priorité)
@@ -200,6 +202,7 @@ Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteur
 | Délai d'un état dépassé | nouvel essai limité, puis pause |
 | Personnage KO / équipe en danger | *stratégie à décider avec toi (voir questions)* |
 | Toucher la souris pendant que le bot tourne | **pause automatique** (le bot détecte que le curseur a bougé sans lui) |
+| Grande carte ouverte par erreur | un clic sur la **minimap** elle-même (juste au-dessus des 4 icônes) ouvre la carte plein écran. Le bot la reconnaît (titre de l'étage + « Close ») et la ferme (« Close » ou Échap), puis reprend |
 | F9 | arrêt immédiat |
 
 ---
@@ -212,7 +215,7 @@ Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteur
 - Une **mèche** qui se consume de droite à gauche = temps limite.
 - Un compteur **« 2 »** près de l'icône coffre-tête de mort = **nombre d'essais restants** (confirmé).
 - Un bouton **« Disarm »** à presser quand le curseur est dans une zone orange. **Pas de touche clavier** : clic obligatoire.
-- **Un seul clic réussi suffit** : le coffre s'ouvre. Un clic raté consomme un essai et peut déclencher le piège (dégâts, mort, poison, autre altération d'état).
+- **Un seul clic réussi suffit** : le coffre s'ouvre. **1er raté** : l'ouvreur perd **1 point de fortitude**, rien d'autre (confirmé le 12/12). **2e raté** : le piège se déclenche (dégâts, mort, poison, autre altération d'état).
 - Le bouton **« × » annule l'ouverture**.
 
 - **Pas de limite de temps** : sans clic, le curseur fait des allers-retours indéfiniment (la mèche ne déclenche rien).
@@ -226,9 +229,9 @@ Conséquence pour le solveur : **la prudence prime sur la vitesse**, et comme le
    - zones orange = masque de couleur HSV → leurs bords gauche/droit ;
    - curseur blanc = colonne la plus claire (pixels quasi blancs) → position x.
 3. **Vitesse** du curseur calculée sur les dernières images (gère les allers-retours et les rebonds aux bords).
-4. **Prédiction** : on estime où sera le curseur dans `latence` ms (temps capture + envoi du clic + prise en compte par le jeu). On clique quand la position prédite tombe **dans le tiers central** d'une zone orange.
-5. Après le clic : soit la jauge disparaît (succès → récompenses), soit le compteur passe à « 1 » (échec → on retente avec encore plus de marge).
-6. **Latence auto-calibrée** : le bot mémorise l'écart entre la position visée et la position réelle au moment du clic et corrige au fil des essais (enregistré dans `calibration.json`, propre à chaque PC).
+4. **Prédiction** : on prédit où le curseur **s'arrêtera** après le clic. Il ne se fige pas net : il freine (voir §5.3 quater). On clique quand les deux points d'arrêt possibles tombent dans la zone plus la bordure tolérée.
+5. Après le clic : soit la jauge disparaît (succès → récompenses), soit le curseur repart (échec → on retente avec encore plus de marge).
+6. **Calibrage** : le bot compare l'arrêt réel à l'arrêt prévu. Il peut ainsi corriger la table de freinage au fil des clics (dans `calibration.json`, propre à chaque PC). Ce n'est pas encore écrit : la table mesurée le 12/12 suffit pour l'instant.
 
 ### 5.3 Pourquoi c'est faisable
 Sur la capture, une zone orange fait ~3 % de la largeur de la jauge. Si le curseur traverse la jauge en ~1 s, la fenêtre pour viser est de ~50–100 ms. Avec une capture à 120 i/s (8 ms entre images) et une prédiction, la précision attendue est de l'ordre de ±10 ms. Un humain fait ±50 ms.
@@ -244,7 +247,7 @@ Sur la capture, une zone orange fait ~3 % de la largeur de la jauge. Si le curse
 | Largeur des zones, coffres normaux | ~5 % de la barre (≈ 30 px en 1080p) |
 | Largeur des zones, coffres « durs » | **~1 % de la barre (4 à 10 px en 1080p)**, de simples traits |
 | Après un clic | le curseur **se fige** là où le jeu a enregistré le clic : dans une zone = réussite ; hors zone = échec |
-| Délai clic → position retenue | 60 à 110 ms après l'appui (tes clics), sans doute pris au relâchement du bouton |
+| Délai clic → position retenue | 60 à 110 ms après l'appui (tes clics). **Corrigé le 12/12 au soir** : ce n'est pas un délai, c'est la glissade de freinage du curseur (§5.3 quater). |
 | Échec | la mèche brûle de moitié (= compteur d'essais), écran rouge, piège possible (poison constaté) |
 | 2e essai | zones légèrement plus larges (mesuré : 63 → 69 px en 1440p) |
 
@@ -283,6 +286,42 @@ Conséquences pour le solveur :
 | 2 à 5 images | **21 réussis, 0 raté** (1 non testable : clic humain à 0,8 s) | 14–16 réussis, 2–7 ratés |
 
   → Le solveur est fiable **à condition que le délai soit bien mesuré**. Le premier test en direct sert donc d'abord à mesurer ce délai (position figée du curseur, calculée à chaque clic).
+
+  **Le test en direct a remplacé ce modèle « k images »** par le modèle « freinage » du §5.3 quater. Le modèle « k » reste dans le code (`model="k"`) uniquement pour `tools/simulate_disarm.py`.
+
+### 5.3 quater Test en direct (12/12 au soir, `tools/disarm_live.py`)
+
+**Ce qui se passe après un clic**, mesuré image par image sur 28 clics (25 humains enregistrés + 3 du bot), puis vérifié sur 5 nouveaux clics du bot :
+1. **Réaction** : le jeu prend le clic en compte à l'image suivante (r = 0) ou une image plus tard (r = 1). Pendant ces r images, le curseur continue à pleine vitesse. **C'est aléatoire, même pour le bot**, qui clique pourtant toujours juste après avoir vu une image : sur 8 clics du bot, 3 fois r = 1 et 5 fois r = 0.
+2. **Freinage** : ensuite, le curseur ralentit sur ~9 à 15 images puis s'arrête. La distance de freinage est **fixe pour une vitesse donnée, à ±1 px**. Elle n'est **pas** proportionnelle à la vitesse :
+
+| Vitesse (px/image en 1440p) | Freinage (px, barre de 763 px) | Fraction de barre |
+|---|---|---|
+| 8,5 | ~57 (à confirmer) | 0,0747 |
+| 10,5 | 60 (bot : 60,1) | 0,0786 |
+| 13,5 | 90,7 (bot : 90,8) | 0,1189 |
+| 16,9 | 89 (bot : 88,5 et 89) | 0,1166 |
+| 22,5 | 99,2 (bot : 98,5 / 99,6 / 99,6 / 99,7) | 0,1300 |
+
+3. **C'est l'arrêt qui compte** : la réussite se juge sur la position où le curseur s'arrête, pas sur celle du moment du clic. Elle est confirmée par un clic pris hors zone, puis arrêté dans la zone, et réussi. La **bordure tolérée d'environ 7 px** est confirmée aussi : un arrêt 6 px hors du bord orange a réussi.
+
+**Modèle « freinage »** (`app/bot/disarm_solver.py`, par défaut) :
+- arrêt = dernière position vue + sens × (freinage(vitesse) + r × pas), avec r = 0 ou 1 ;
+- on vise **le milieu des deux arrêts possibles**. Quel que soit r, l'arrêt tombe alors à ½ pas au plus du point visé, plus ~2 px d'erreur de freinage ;
+- on ne clique que si ce pire cas tient dans la zone plus la bordure. On demande la moitié de la bordure au début, puis toute la bordure après 2,5 s ;
+- la vitesse est arrondie au plus proche des 5 niveaux du jeu (pas d'interpolation).
+
+**Résultats en jeu** : 8 clics du bot, **8 coffres réussis**, dont deux zones fines (16 et 22 px) à la vitesse maximale. L'écart entre l'arrêt visé et l'arrêt réel vaut toujours ~½ pas, comme prévu.
+
+**Limite actuelle : les coffres les plus durs.** Avec une zone de 8 à 10 px et un curseur à 17 ou 22,5 px par image, les deux arrêts possibles sont séparés d'un pas, et ce pas dépasse la fenêtre de réussite (~12 px de chaque côté du centre). Le solveur ne trouve alors aucun passage sûr. Après 12 s, l'outil de test laisse la main. Pistes :
+- **Rendre la réaction régulière** : décaler volontairement le clic de quelques ms après chaque image, et chercher le réglage où r est toujours le même. L'outil enregistre déjà le retard de capture de chaque clic (`capture_phase_ms`). Sur 8 clics, il n'explique pas r à lui seul.
+- Sinon, sur ces coffres seulement, **parier sur r = 0** (le cas le plus fréquent). Un raté ne coûte qu'1 point de fortitude, et le 2e essai a des zones un peu plus larges.
+
+**Outil de mesure `tools/disarm_live.py`** :
+- tu ouvres toi-même un coffre au sol, et le bot ne fait que le mini-jeu ;
+- un seul clic, jamais de 2e essai ;
+- s'il n'y a pas de passage sûr, ou si la souris bouge, il ne clique pas ;
+- chaque mini-jeu est enregistré dans `captures/disarm_live/`, au même format que l'enregistreur.
 
 ### 5.4 Collecte des données (sans vidéo OBS)
 Pas de vidéo à envoyer : un script d'enregistrement (`tools/recorder.py`) tourne sur le PC pendant qu'on joue et enregistre **uniquement la bande de la jauge** à haute fréquence, avec l'heure exacte de chaque image (quelques Mo par mini-jeu). L'analyse est faite par des scripts : position du curseur image par image, vitesse, régularité, largeur des zones. Seules quelques images clés sont regardées à l'œil.
@@ -347,15 +386,21 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
 - Phase 0 terminée : 2 séances enregistrées, 555 écrans et 22 mini-jeux.
 - Phase 1 :
   - capture et coordonnées : faits ;
-  - clics `SendInput` (`app/core/input.py`) : écrits, pas encore essayés en jeu.
+  - clics `SendInput` (`app/core/input.py`) : **validés en jeu le 12/12** (`tools/click_test.py`) :
+    - survol des 4 icônes de la minimap au pixel près en 2560×1440 ;
+    - un clic sur l'icône coffre mène bien au coffre.
+  - Quand la souris est sur une icône, le jeu l'entoure d'un **cercle en pointillés**. Ça pourra servir de vérification avant un clic important.
 - Phase 2 : faite.
   - 14 modèles découpés en 1080p (`assets/templates/`, régénérés par `tools/make_templates.py`) et classement dans `app/vision/screens.py`.
   - Contrôlé sur les planches de `tools/test_screens.py` : aucun écran confondu sur les 555 enregistrés. Les 45 « inconnus » sont des transitions (animations, débuts de combat, menus ouverts à la main). Les 12 captures de référence en 2000×1125 sont toutes bien classées, sauf la grande carte, que le bot n'utilise pas.
   - En 1440p simulé, 1 seul écran change de classe (une image floue de début de combat).
   - 3 à 5 ms par écran.
   - Spd et Auto, allumés ou éteints, sont bien lus.
-- Phase 4 : solveur fait hors jeu (§5.3 ter), en attente du test en direct.
-- `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. C'est le premier test à faire, y compris sur le PC de ton frère.
+- Phase 4 : solveur **testé en jeu le 12/12** : modèle « freinage », 8 clics sur 8 réussis (§5.3 quater). Restent les coffres les plus durs et l'enchaînement Open → qui ouvre → récompenses.
+- `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
+  - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
+  - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.
+  - C'est aussi le premier test à faire sur le PC de ton frère.
 
 ---
 
@@ -374,7 +419,7 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
 | Sujet | Réponse |
 |---|---|
 | Mini-jeu « 2 » | 2 essais ; 1 seul clic réussi ouvre le coffre |
-| Échec | piège : dégâts, mort, poison, altération d'état |
+| Échec | 1er raté : −1 point de fortitude seulement ; 2e raté : piège (dégâts, mort, poison, altération d'état) |
 | Bouton « × » | annule l'ouverture |
 | Touche clavier Disarm | aucune |
 | PV / PM | ne s'usent pas en auto sur ces étages → pas de gestion de soin |

@@ -64,3 +64,9 @@ def scale(height: int) -> float:
 DISARM_BAR = Box("top_center", -286, 36, 572, 50)
 # Bande plus large : barre + mèche + compteur d'essais (pour les enregistrements).
 DISARM_PANEL = Box("top_center", -310, 20, 620, 150)
+# Bouton rond « Disarm » (main), centre ~132 px sous le centre de l'écran,
+# rayon ~90 px. On ne vise que le cœur du bouton.
+DISARM_BUTTON = Box("center", -45, 87, 90, 90)
+# Bouton « × » (annuler). Le bot ne l'utilise JAMAIS en production : sur un
+# coffre lâché par un ennemi, il ferait disparaître le coffre.
+DISARM_CANCEL = Box("center", -248, 193, 60, 60)
