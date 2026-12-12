@@ -1,0 +1,106 @@
+"""Modèles d'éléments d'interface (images découpées en 1920×1080) et recherche.
+
+Chaque modèle est une petite image en niveaux de gris, prise à un endroit
+connu de l'écran de référence. On la cherche dans une fenêtre un peu plus
+large autour de cet endroit (marge `slack`), après avoir ramené la zone
+capturée à l'échelle de référence : ça marche donc à toute résolution 16:9.
+
+Le score est la corrélation normalisée (TM_CCOEFF_NORMED) : 1 = identique,
+~0 = rien à voir. Insensible aux variations de luminosité globales.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from app.core.layout import REF_H, Box
+
+TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "assets" / "templates"
+
+
+@dataclass(frozen=True)
+class Template:
+    name: str
+    box: Box               # position du modèle dans l'écran de référence
+    threshold: float = 0.7
+    slack: int = 12        # marge de recherche autour (px de référence)
+
+    def search_box(self) -> Box:
+        b = self.box
+        return Box(b.anchor, b.x - self.slack, b.y - self.slack,
+                   b.w + 2 * self.slack, b.h + 2 * self.slack)
+
+
+@lru_cache(maxsize=None)
+def load_image(name: str) -> np.ndarray:
+    path = TEMPLATE_DIR / f"{name}.png"
+    img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise FileNotFoundError(f"Modèle manquant : {path} (lancer tools/make_templates.py)")
+    return img
+
+
+def to_gray(bgr: np.ndarray) -> np.ndarray:
+    return bgr if bgr.ndim == 2 else cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+
+
+def roi_at_ref(frame: np.ndarray, box: Box) -> np.ndarray:
+    """Découpe `box` dans l'image et la ramène à l'échelle 1080p."""
+    h, w = frame.shape[:2]
+    l, t, r, b = box.to_px(w, h)
+    roi = frame[t:b, l:r]
+    if h != REF_H and roi.size:
+        f = REF_H / h
+        roi = cv2.resize(roi, (max(1, round((r - l) * f)), max(1, round((b - t) * f))),
+                         interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR)
+    return roi
+
+
+def match(frame: np.ndarray, tpl: Template) -> tuple[float, tuple[int, int]]:
+    """(score, décalage dx, dy en px de référence par rapport à la position prévue)."""
+    roi = to_gray(roi_at_ref(frame, tpl.search_box()))
+    img = load_image(tpl.name)
+    if roi.shape[0] < img.shape[0] or roi.shape[1] < img.shape[1]:
+        return 0.0, (0, 0)
+    res = cv2.matchTemplate(roi, img, cv2.TM_CCOEFF_NORMED)
+    _, score, _, loc = cv2.minMaxLoc(res)
+    if not np.isfinite(score):
+        score = 0.0
+    return float(score), (loc[0] - tpl.slack, loc[1] - tpl.slack)
+
+
+def present(frame: np.ndarray, tpl: Template) -> bool:
+    return match(frame, tpl)[0] >= tpl.threshold
+
+
+# --------------------------------------------------------------------------
+# Catalogue. Positions mesurées sur les enregistrements 1080p (voir
+# tools/make_templates.py pour l'écran source de chaque modèle).
+
+T = {
+    # Panneau des 4 icônes sous la minicarte (exploration).
+    "icon_auto_path": Template("icon_auto_path", Box("top_right", -112, 177, 36, 36)),
+    "icon_exit":      Template("icon_exit",      Box("top_right", -61, 177, 36, 36)),
+    "icon_check":     Template("icon_check",     Box("top_right", -112, 225, 36, 36)),
+    "icon_chest":     Template("icon_chest",     Box("top_right", -61, 225, 36, 36)),
+    # Combat : icône Spd (même forme allumée ou éteinte, seule la couleur change).
+    "battle_spd":     Template("battle_spd",     Box("center", -295, 155, 40, 48), 0.6),
+    "battle_auto":    Template("battle_auto",    Box("center", 250, 155, 44, 48), 0.6),
+    # Coffre : menu Open / Do nothing.
+    "chest_open":     Template("chest_open",     Box("center", -40, 297, 80, 30)),
+    "chest_nothing":  Template("chest_nothing",  Box("center", -65, 367, 130, 30)),
+    # Coffre : « Who will open it? » + bouton Close.
+    "who_title":      Template("who_title",      Box("center", -110, 93, 220, 34)),
+    "who_close":      Template("who_close",      Box("center", -40, 456, 90, 32)),
+    # Récompense : « You received » + petit bouton AUTO.
+    "reward_text":    Template("reward_text",    Box("center", -232, 326, 140, 28), 0.65),
+    "reward_auto":    Template("reward_auto",    Box("center", -272, 451, 80, 32), 0.65),
+    # Bandeau « No treasure chests can be found. »
+    "no_treasure":    Template("no_treasure",    Box("center", -175, 8, 350, 32), 0.6),
+    # Sélection du donjon : sous-titre « Dungeon Select ».
+    "dungeon_select": Template("dungeon_select", Box("top_center", -78, 100, 156, 26)),
+}

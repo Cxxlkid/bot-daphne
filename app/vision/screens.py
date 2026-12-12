@@ -1,0 +1,105 @@
+"""Reconnaissance de l'écran courant du jeu.
+
+`classify(frame)` renvoie l'écran reconnu et quelques détails utiles au bot
+(Spd/Auto allumés en combat, position des icônes…). Les tests sont rangés par
+priorité : un écran qui se superpose à un autre (menu du coffre sur
+l'exploration, bandeau « No treasure » sur la carte) passe avant.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+import cv2
+import numpy as np
+
+from app.core.layout import DISARM_BAR, Box
+from app.vision.disarm_gauge import read_gauge
+from app.vision.templates import T, match, roi_at_ref
+
+
+class Screen(str, Enum):
+    LOADING = "chargement"
+    DUNGEON_SELECT = "selection_donjon"
+    EXPLORATION = "exploration"
+    NO_TREASURE = "plus_de_coffre"
+    BATTLE = "combat"
+    CHEST_PROMPT = "coffre_open"
+    WHO_OPENS = "coffre_qui_ouvre"
+    DISARM = "desamorcage"
+    REWARD = "recompense"
+    UNKNOWN = "inconnu"
+
+
+# Zones colorées des boutons de combat (orange = activé).
+SPD_BOX = Box("center", -295, 155, 40, 48)
+AUTO_BOX = Box("center", 250, 155, 44, 48)
+
+
+@dataclass
+class ScreenState:
+    screen: Screen
+    scores: dict[str, float] = field(default_factory=dict)
+    spd_on: bool | None = None
+    auto_on: bool | None = None
+
+    def __str__(self) -> str:
+        extra = ""
+        if self.screen == Screen.BATTLE:
+            extra = f" (Spd {'ON' if self.spd_on else 'off'}, Auto {'ON' if self.auto_on else 'off'})"
+        return f"{self.screen.value}{extra}"
+
+
+def orange_ratio(frame: np.ndarray, box: Box) -> float:
+    roi = roi_at_ref(frame, box)
+    if not roi.size:
+        return 0.0
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    m = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 30) & (hsv[..., 1] > 120) & (hsv[..., 2] > 150)
+    return float(m.mean())
+
+
+def classify(frame: np.ndarray) -> ScreenState:
+    sc: dict[str, float] = {}
+
+    def s(name: str) -> float:
+        if name not in sc:
+            sc[name] = round(match(frame, T[name])[0], 3)
+        return sc[name]
+
+    def ok(name: str) -> bool:
+        return s(name) >= T[name].threshold
+
+    small = cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    sc["luminosite"] = round(float(gray.mean()), 1)
+    if gray.mean() < 12 and gray.max() < 60:
+        return ScreenState(Screen.LOADING, sc)
+
+    h, w = frame.shape[:2]
+    l, t, r, b = DISARM_BAR.to_px(w, h)
+    g = read_gauge(frame[t:b, l:r])
+    sc["jauge_rouge"] = round(g.red_ratio, 2)
+    if g.active:
+        return ScreenState(Screen.DISARM, sc)
+
+    if ok("who_title") or ok("who_close") and s("who_title") > 0.5:
+        return ScreenState(Screen.WHO_OPENS, sc)
+    if ok("chest_open") and ok("chest_nothing"):
+        return ScreenState(Screen.CHEST_PROMPT, sc)
+    if ok("reward_text") or ok("reward_auto"):
+        return ScreenState(Screen.REWARD, sc)
+    if ok("dungeon_select"):
+        return ScreenState(Screen.DUNGEON_SELECT, sc)
+    if ok("battle_spd") or ok("battle_auto"):
+        return ScreenState(Screen.BATTLE, sc,
+                           spd_on=orange_ratio(frame, SPD_BOX) > 0.08,
+                           auto_on=orange_ratio(frame, AUTO_BOX) > 0.08)
+
+    icons = sum(ok(n) for n in ("icon_auto_path", "icon_exit", "icon_check", "icon_chest"))
+    sc["icones"] = icons
+    if ok("no_treasure"):
+        return ScreenState(Screen.NO_TREASURE, sc)
+    if icons >= 3:
+        return ScreenState(Screen.EXPLORATION, sc)
+    return ScreenState(Screen.UNKNOWN, sc)

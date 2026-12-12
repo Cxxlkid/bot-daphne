@@ -1,0 +1,62 @@
+"""Découpe les modèles d'interface (assets/templates/*.png) dans des écrans
+de référence 1080p, aux positions du catalogue app.vision.templates.T.
+
+À relancer seulement si on change un modèle ou sa position. Les écrans source
+viennent des séances enregistrées (dossier captures/, non versionné) ou des
+captures de docs/reference-screens.
+
+Usage :
+    .venv\\Scripts\\python tools\\make_templates.py
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import cv2
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except AttributeError:
+    pass
+
+from app.vision.templates import TEMPLATE_DIR, T, roi_at_ref, to_gray  # noqa: E402
+
+S1 = ROOT / "captures/sessions/20261212_165054/screens"
+REF = ROOT / "docs/reference-screens"
+
+SOURCES = {
+    "icon_auto_path": S1 / "00014_periodic.jpg",
+    "icon_exit": S1 / "00014_periodic.jpg",
+    "icon_check": S1 / "00014_periodic.jpg",
+    "icon_chest": S1 / "00014_periodic.jpg",
+    "battle_spd": S1 / "00009_screen.jpg",
+    "battle_auto": S1 / "00009_screen.jpg",
+    "chest_open": S1 / "00033_screen.jpg",
+    "chest_nothing": S1 / "00033_screen.jpg",
+    "who_title": S1 / "00025_screen.jpg",
+    "who_close": S1 / "00025_screen.jpg",
+    "reward_text": S1 / "00056_screen.jpg",
+    "reward_auto": S1 / "00056_screen.jpg",
+    "no_treasure": REF / "17_message_no_treasure.webp",
+    "dungeon_select": S1 / "00001_periodic.jpg",
+}
+
+
+def main() -> None:
+    TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
+    for name, src in SOURCES.items():
+        img = cv2.imread(str(src))
+        if img is None:
+            print(f"!! source introuvable pour {name} : {src}")
+            continue
+        img = cv2.resize(img, (1920, 1080), interpolation=cv2.INTER_AREA)
+        crop = to_gray(roi_at_ref(img, T[name].box))
+        cv2.imwrite(str(TEMPLATE_DIR / f"{name}.png"), crop)
+        print(f"{name:15s} {crop.shape[1]}×{crop.shape[0]}  <- {src.name}")
+
+
+if __name__ == "__main__":
+    main()

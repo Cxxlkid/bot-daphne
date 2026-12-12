@@ -1,0 +1,62 @@
+"""Lecture de la jauge du mini-jeu de désamorçage.
+
+Entrée : image BGR de la barre (layout.DISARM_BAR).
+Sortie : jauge active ou non, zones orange (x début/fin), position du curseur blanc.
+Toutes les positions sont en pixels de l'image de la barre.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+
+@dataclass
+class GaugeReading:
+    active: bool
+    zones: list[tuple[int, int]] = field(default_factory=list)
+    cursor_x: float | None = None
+    red_ratio: float = 0.0
+    width: int = 0
+
+
+def _runs(mask_1d: np.ndarray, min_len: int) -> list[tuple[int, int]]:
+    """Segments consécutifs à True de longueur >= min_len : [(début, fin_incluse)]."""
+    padded = np.concatenate(([0], mask_1d.astype(np.int8), [0]))
+    d = np.diff(padded)
+    starts = np.flatnonzero(d == 1)
+    ends = np.flatnonzero(d == -1) - 1
+    return [(int(s), int(e)) for s, e in zip(starts, ends) if e - s + 1 >= min_len]
+
+
+def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
+    h, w = bar_bgr.shape[:2]
+    if h == 0 or w == 0:
+        return GaugeReading(False)
+    hsv = cv2.cvtColor(bar_bgr, cv2.COLOR_BGR2HSV)
+    hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+
+    red = ((hue < 8) | (hue > 170)) & (sat > 120) & (val > 40)
+    orange = (hue >= 10) & (hue <= 30) & (sat > 150) & (val > 200)
+    white = (sat < 50) & (val > 225)
+
+    red_ratio = float(red.mean())
+    orange_cols = orange.sum(axis=0) > 0.4 * h
+    # Coffres « durs » : zones très fines (4–10 px en 1080p, ~1 % de la barre).
+    zones = _runs(orange_cols, min_len=max(2, int(w * 0.004)))
+
+    white_cols = white.sum(axis=0)
+    cursor_x = None
+    if white_cols.max() > 0.45 * h:
+        strong = np.flatnonzero(white_cols > 0.45 * h)
+        # Le curseur est un trait fin : on garde le groupe le plus marqué.
+        groups = _runs(np.isin(np.arange(w), strong), min_len=1)
+        best = max(groups, key=lambda g: white_cols[g[0]:g[1] + 1].sum())
+        if best[1] - best[0] + 1 <= max(4, int(w * 0.03)):
+            xs = np.arange(best[0], best[1] + 1)
+            wts = white_cols[best[0]:best[1] + 1].astype(float)
+            cursor_x = float((xs * wts).sum() / wts.sum())
+
+    active = red_ratio > 0.35 and len(zones) >= 1
+    return GaugeReading(active, zones, cursor_x, red_ratio, w)

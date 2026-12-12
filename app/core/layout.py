@@ -1,0 +1,66 @@
+"""Coordonnées indépendantes de la résolution.
+
+Chaque élément d'interface est décrit dans une résolution de référence
+1920×1080, par rapport à une ANCRE (coin ou centre de l'écran), comme le fait
+l'interface Unity du jeu. Pour une fenêtre de taille réelle W×H :
+    échelle = H / 1080
+    point réel = ancre(W, H) + décalage_référence × échelle
+Ça tient en 16:9 (1080p, 1440p, 4K…) et reste correct en 16:10 ou 21:9 pour
+les éléments ancrés aux bords.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+REF_W, REF_H = 1920, 1080
+
+_ANCHORS = {
+    "top_left": (0.0, 0.0),
+    "top_center": (0.5, 0.0),
+    "top_right": (1.0, 0.0),
+    "center_left": (0.0, 0.5),
+    "center": (0.5, 0.5),
+    "center_right": (1.0, 0.5),
+    "bottom_left": (0.0, 1.0),
+    "bottom_center": (0.5, 1.0),
+    "bottom_right": (1.0, 1.0),
+}
+
+
+@dataclass(frozen=True)
+class Box:
+    """Zone décrite en pixels 1920×1080, relative à l'ancre.
+    x, y = coin haut-gauche de la zone par rapport au point d'ancrage."""
+    anchor: str
+    x: float
+    y: float
+    w: float
+    h: float
+
+    def to_px(self, width: int, height: int) -> tuple[int, int, int, int]:
+        """Renvoie (left, top, right, bottom) en pixels de la zone de jeu."""
+        ax, ay = _ANCHORS[self.anchor]
+        s = height / REF_H
+        left = ax * width + self.x * s
+        top = ay * height + self.y * s
+        l, t = int(round(left)), int(round(top))
+        r, b = int(round(left + self.w * s)), int(round(top + self.h * s))
+        return max(0, l), max(0, t), min(width, r), min(height, b)
+
+    def center_px(self, width: int, height: int) -> tuple[int, int]:
+        l, t, r, b = self.to_px(width, height)
+        return (l + r) // 2, (t + b) // 2
+
+
+def scale(height: int) -> float:
+    return height / REF_H
+
+
+# --------------------------------------------------------------------------
+# Éléments mesurés (référence 1920×1080).
+# Mesures faites sur docs/reference-screens/09 (2000×1125, facteur 0.96).
+
+# Jauge du mini-jeu de désamorçage : barre rouge seule (zones + curseur).
+DISARM_BAR = Box("top_center", -286, 36, 572, 50)
+# Bande plus large : barre + mèche + compteur d'essais (pour les enregistrements).
+DISARM_PANEL = Box("top_center", -310, 20, 620, 150)
