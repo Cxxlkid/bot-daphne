@@ -149,6 +149,16 @@ class TestCombat(unittest.TestCase):
             s.run(Screen.UNKNOWN, 0.5)
         self.assertLessEqual(s.act.names().count("Spd"), 3)
 
+    def test_combats_rapproches_comptes(self):
+        # Vu en jeu : combat, exploration 3 s, chargement, combat (moins de 10 s).
+        s = Sim()
+        for _ in range(3):
+            s.run(Screen.BATTLE, 5, spd=True, auto=True)
+            s.run(Screen.UNKNOWN, 1)
+            s.run(Screen.EXPLORATION, 3, moving=True)
+            s.run(Screen.LOADING, 1)
+        self.assertEqual(s.stats.battles, 3)
+
     def test_combat_trop_long(self):
         s = Sim(Config(max_battle_duration_s=10))
         s.run(Screen.BATTLE, 12, spd=True, auto=True)
@@ -205,6 +215,13 @@ class TestGardeFous(unittest.TestCase):
         s.bot.m.objective = EXIT
         s.run(Screen.DUNGEON_SELECT, 1)
         self.assertTrue(s.bot.stopped)
+
+    def test_arret_sans_clic_etage(self):
+        # Vu en jeu : le bot cliquait encore « étage » juste après l'arrêt.
+        s = Sim(Config(stop_after_runs=1))
+        s.bot.m.objective = EXIT
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertNotIn("étage", s.act.names())
 
     def test_mini_jeu_piege_et_pause(self):
         s = Sim(disarm_outcome="piege", disarm_clicks=2)

@@ -16,7 +16,9 @@ from app.core.layout import MINIMAP
 from app.vision.templates import roi_at_ref, to_gray
 
 SAMPLE_S = 0.25
-DEFAULT_THRESHOLD = 4.0     # écart moyen de gris (0–255) entre deux échantillons
+DEFAULT_THRESHOLD = 4.0     # écart moyen de gris (0–255) entre deux échantillons.
+# Mesuré en jeu le 12/12 (332 mesures) : groupe immobile 0,0–0,4 ; en marche
+# 10–93. Le seuil de 4 tombe au milieu de ce vide.
 
 
 class MotionDetector:

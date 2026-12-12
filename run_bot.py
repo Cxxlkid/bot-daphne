@@ -89,6 +89,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--observation", action="store_true",
                     help="aucun clic, aucune touche : le bot note ce qu'il ferait")
+    ap.add_argument("--tours", type=int, default=None,
+                    help="s'arrêter après ce nombre de tours (remplace config.json)")
     args = ap.parse_args()
     observe = args.observation
 
@@ -99,6 +101,8 @@ def main() -> None:
     except ValueError as e:
         log.error("Réglages invalides : %s", e)
         return
+    if args.tours is not None:
+        cfg.stop_after_runs = args.tours
     calib = Calibration()
     stats = Stats()
     cap = GameCapture(cfg.game_window_title)
@@ -132,11 +136,21 @@ def main() -> None:
     log.info("Étage(s) %s, ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
              cfg.floors, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
     log.info("Mini-jeu : %s", calib.summary())
+    if cfg.stop_after_runs:
+        log.info("Arrêt prévu après %d tour(s).", cfg.stop_after_runs)
     if not observe:
         bring_to_front(cap.window.hwnd)
         for i in (3, 2, 1):
             log.info("Départ dans %d s… (lâche la souris)", i)
             time.sleep(1)
+
+    # En observation : chaque mesure de la minimap est notée (réglage du seuil
+    # d'immobilité, voir app/bot/motion.py).
+    motion_csv = None
+    if observe:
+        motion_csv = open(log_path.with_suffix(".minimap.csv"), "w", encoding="utf-8")
+        motion_csv.write("t,ecart\n")
+    last_sample_t = 0.0
 
     last_status = last_window_check = time.perf_counter()
     try:
@@ -180,6 +194,9 @@ def main() -> None:
             now = time.perf_counter()
             if st.screen == Screen.EXPLORATION:
                 motion.update(frame, now)
+                if motion_csv and motion.prev_t != last_sample_t:
+                    last_sample_t = motion.prev_t
+                    motion_csv.write(f"{time.time():.2f},{motion.last_diff:.2f}\n")
             bot.step(now, st, motion.idle_for(now))
 
             if now - last_status > STATUS_EVERY_S:
@@ -196,6 +213,8 @@ def main() -> None:
         bot.stop("Ctrl+C")
     finally:
         cap.close()
+        if motion_csv:
+            motion_csv.close()
         stats.save(log_dir / "stats.json")
         log.info("Fin. %s", stats.summary())
         log.info("Mini-jeu : %s", calib.summary())

@@ -134,6 +134,8 @@ class Bot:
 
         if st.screen != self.m.screen:
             self._enter(st.screen, now)
+            if self.stopped:          # arrêt décidé en entrant (N tours faits)
+                return
         handler = getattr(self, f"_on_{st.screen.name.lower()}")
         handler(now, st, idle_for)
 
@@ -143,6 +145,10 @@ class Bot:
         self.m.screen = screen
         self.m.screen_since = now
         self.m.clicks_on_screen = {}
+        if screen not in (Screen.BATTLE, Screen.UNKNOWN):
+            # Le combat est fini (exploration, coffre…) : le prochain sera un
+            # nouveau combat, même s'il arrive quelques secondes après.
+            self.m.last_battle_seen = -1e9
         if screen == Screen.EXPLORATION:
             self.m.floor_clicks = 0
             self.motion_reset(now)
