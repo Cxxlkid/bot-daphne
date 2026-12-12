@@ -90,8 +90,10 @@ FLOOR_BUTTONS = [
 BATTLE_SPD = Box("center", -295, 155, 40, 48)
 BATTLE_AUTO = Box("center", 250, 155, 44, 48)
 
-# Coffre : bouton « Open » (celui du haut). « Do nothing » n'est jamais cliqué.
+# Coffre : boutons « Open » et « Do nothing ». « Do nothing » ne sert que
+# pour finir un tour sans ouvreur disponible (cœur trop bas).
 CHEST_OPEN = Box("center", -60, 297, 120, 30)
+CHEST_NOTHING = Box("center", -65, 368, 130, 30)
 
 # « Who will open it? » : cartes des persos, grille 3×2 numérotée
 #  1 | 2 | 3
@@ -102,6 +104,17 @@ OPENER_SLOTS = {
     1 + col + 3 * row: Box("center", _SLOT_X[col] - 40, _SLOT_Y[row] - 25, 80, 50)
     for row in range(2) for col in range(3)
 }
+
+# Cœur (fortitude) : nombre jaune en haut à droite de chaque carte, aligné à
+# droite (« 100 », « 99 »…). La zone exclut le cœur blanc et le losange orange.
+HEART_NUMBERS = {
+    1 + col + 3 * row: Box("center", _SLOT_X[col] + 28, _SLOT_Y[row] - 55, 54, 21)
+    for row in range(2) for col in range(3)
+}
+
+# « Who will open it? » : bouton « × Close » sous les cartes. Sert uniquement
+# quand aucun ouvreur n'a assez de cœur (un coffre au sol reste sur la carte).
+WHO_CLOSE = Box("center", -40, 456, 90, 32)
 
 # Récompense : n'importe où dans le panneau fait avancer ; on vise le bas du
 # panneau, loin de l'image de l'objet.

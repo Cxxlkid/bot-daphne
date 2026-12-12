@@ -20,6 +20,10 @@ class Stats:
     disarm_bets: int = 0            # clics « pari » (coffres durs)
     rewards_clicks: int = 0
     pauses: int = 0
+    hearts: dict[str, int] = field(default_factory=dict)       # dernier cœur lu, par case
+    heart_changes: list[dict] = field(default_factory=list)    # cœur avant/après chaque coffre
+    runs_without_opener: int = 0    # tours finis sans ouvrir (cœur trop bas)
+    heart_wait_min: float = 0.0     # minutes passées à attendre que le cœur remonte
     last_errors: list[str] = field(default_factory=list)
 
     def error(self, msg: str) -> None:
@@ -32,7 +36,9 @@ class Stats:
         return (f"{(time.time() - self.started) / 60:.0f} min, {self.runs} tours "
                 f"({self.runs / h:.1f}/h), {self.battles} combats, {self.chests} coffres, "
                 f"mini-jeux {self.disarm_ok_first} du 1er coup / {self.disarm_ok_second} au 2e / "
-                f"{self.disarm_traps} pièges sur {disarms} ({self.disarm_bets} paris)")
+                f"{self.disarm_traps} pièges sur {disarms} ({self.disarm_bets} paris)"
+                + (", cœurs " + " ".join(f"{k}={v}" for k, v in sorted(self.hearts.items()))
+                   if self.hearts else ""))
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

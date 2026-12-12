@@ -71,6 +71,20 @@ class Calibration:
         n0, n1 = self.counts(offset_ms)
         return 1 if n1 > n0 else 0
 
+    def best_bet(self) -> tuple[int, int, float]:
+        """Pari sur un coffre dur : (décalage, réaction, part estimée) avec la
+        réaction la plus prévisible connue. On ne parie jamais sur un
+        décalage d'entraînement jamais mesuré (vu le 12/12 : pari à 8 ms,
+        0 mesure, raté)."""
+        best = None
+        for off in OFFSETS_MS:
+            n0, n1 = self.counts(off)
+            r, k = (0, n0) if n0 >= n1 else (1, n1)
+            score = k / (n0 + n1 + 2)          # pénalise les petits nombres de mesures
+            if best is None or score > best[3]:
+                best = (off, r, (k + 1) / (n0 + n1 + 2), score)
+        return best[:3]
+
     def choose_offset(self, training: bool) -> int:
         m = self.mastered()
         if m is not None and not training:

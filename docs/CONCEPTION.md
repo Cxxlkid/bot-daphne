@@ -404,7 +404,9 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
   - journal dans `logs/` ;
   - module mini-jeu de production (`app/bot/disarm_runner.py`) : 2 essais, pari sur les coffres durs, entraînement sur le décalage du clic (`calibration.json`) ;
   - 16 tests sur écrans simulés (`tests/test_machine.py`) ;
-  - reste à faire : le mode observation en jeu (`run_bot.py --observation`), puis le mode réel.
+  - étapes C et D faites le 12/12 : observation en jeu, puis un 1er tour réel sur B1F (4 coffres, 3 mini-jeux sur 3 réussis du 1er coup, aucune pause) ;
+  - étape E codée : cœur des ouvreurs, refus d'un ouvreur, fin de tour et attente de fortitude ; 32 tests ;
+  - reste à faire : l'étape E en jeu, puis F (1 h de boucle).
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.
@@ -473,14 +475,27 @@ Un perso qui rate trop d'ouvertures peut recevoir un malus qui l'empêche d'ouvr
 - la récupération se fait **avec le temps : +1 point toutes les 5 minutes** (corrigé) ;
 - quand il tombe : un message dit explicitement que le perso ne peut plus ouvrir de coffre, et une icône « Trapophobia » apparaît (`docs/reference-screens/20_icone_trapophobia.png`).
 
-**Règle de choix de l'ouvreur** (à chaque coffre, sur l'écran « Who will open it? ») :
-1. Lire le cœur de chaque ouvreur de la liste, sur sa carte (chiffres lus par reconnaissance de modèles de chiffres).
-2. Prendre le **premier ouvreur dont le cœur est au-dessus du seuil de sécurité** (réglage `opener_min_heart`, 40 par défaut, donc bien au-dessus de 30).
-3. Si l'icône Trapophobia ou le message du malus apparaît pour un perso, il est retiré de la liste tant qu'il ne l'a pas récupéré.
-4. Si **aucun** ouvreur n'est disponible, le bot ne peut pas ouvrir sans risque. Réglage `when_no_opener` :
-   - `"wait"` (par défaut) : le bot se met en pause le temps nécessaire (10 points = 50 min) ;
-   - `"stop"` : il s'arrête.
-   Dans les deux cas, il le signale dans l'interface.
+**Règle de choix de l'ouvreur** (validée le 12/12, codée à l'étape E : `app/bot/openers.py`, `app/vision/hearts.py`) :
+1. **Lecture du cœur** sur « Who will open it? » :
+   - le nombre jaune en haut à droite de chaque carte est aligné à droite, en chiffres de largeur fixe : 3 cases (unités, dizaines, centaines) comparées à des modèles de chiffres ;
+   - les modèles sont faits par `tools/make_digit_templates.py` à partir des captures relevées à la main ;
+   - le chiffre 2 n'a pas encore de modèle : un chiffre douteux est lu comme un 2, et l'écran est enregistré dans `logs/incidents/` pour ajouter le vrai 2 ;
+   - une valeur n'est retenue que si elle reste **identique pendant 0,5 s** : une image prise pendant l'animation d'ouverture de la fenêtre est lue de travers ;
+   - un cœur illisible n'est pas « trop bas » : le bot attend, puis se met en pause après 5 s.
+2. **Choix** : le **premier ouvreur de la liste dont le cœur est ≥ `opener_min_heart`** :
+   - **30 par défaut**, réglable ;
+   - **0 = contrôle désactivé**, l'utilisateur peut pousser jusqu'à 1 s'il le veut ;
+   - attention : avec 30, un piège (−6/7) peut faire tomber l'ouvreur sous le niveau du malus.
+3. **Ouvreur refusé par le jeu** (Trapophobia) :
+   - repéré à son effet : 3 s après le clic, « Who will open it? » est toujours là ;
+   - le perso est mis de côté `opener_refused_cooldown_min` (60 min) et le bot essaie le suivant ;
+   - une capture est enregistrée pour apprendre le vrai message.
+4. **Plus aucun ouvreur** :
+   - le bot **finit le tour sans ouvrir** : « Close » sur la fenêtre, objectif sortie, « Do nothing » sur les coffres lâchés. Un coffre au sol reste sur la carte ;
+   - à la sélection d'étage :
+     - `when_no_opener = "wait"` : **attente**, avec reprise automatique quand le cœur estimé atteint `opener_resume_heart` (50 par défaut). L'estimation part de la dernière lecture, +1 point toutes les 5 min. Le journal fait un point par minute, et F8 relance tout de suite ;
+     - `"stop"` : arrêt.
+5. **Mesure** : le cœur avant et après chaque coffre est noté (`stats.json` → `heart_changes`), avec le résultat du mini-jeu. D'après l'utilisateur, un piège coûte 6–7 points ; vu 3 fois sur les enregistrements.
 
 Les statistiques afficheront le cœur de chaque ouvreur et les ouvertures ratées par perso.
 
@@ -495,6 +510,15 @@ Toutes résolues (12/12) :
 Prochaine collecte : une séance ciblée sur les **coffres durs** (enregistreur corrigé), en annulant avec « × » sur les coffres au sol pour mesurer leur vitesse sans risque.
 
 ## 11. Idées v2 (hors périmètre v1)
+
+- **Bot en arrière-plan** (demande du 12/12) : pouvoir utiliser le PC pendant que le bot joue. Aujourd'hui, c'est impossible :
+  - la capture lit l'écran (le jeu doit être visible) ;
+  - les clics déplacent la vraie souris (le jeu doit être au premier plan).
+  
+  Pistes à étudier :
+  - capture de la fenêtre seule (Windows Graphics Capture : marche même si elle est recouverte, pas si elle est réduite) ;
+  - clics envoyés à la fenêtre sans bouger la souris (messages Windows : à tester, beaucoup de jeux Unity les ignorent) ;
+  - à défaut : jeu dans une session Windows séparée ou une machine virtuelle.
 
 - Surveillance des PV : soin automatique ou arrêt du bot sous un seuil critique.
 - Gestion de l'inventaire des persos plein.

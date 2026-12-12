@@ -26,8 +26,13 @@ class Config:
     floor_rotation: bool = False
     # Ouvreurs, par ordre de préférence (cases 1 à 6, voir §6.2).
     chest_opener_slots: list[int] = field(default_factory=lambda: [5, 6])
-    opener_min_heart: int = 40
-    when_no_opener: str = "wait"            # "wait" ou "stop"
+    # Cœur (fortitude) des ouvreurs, voir CONCEPTION « Ouvreur de secours ».
+    opener_min_heart: int = 30              # pas d'ouverture sous ce cœur ; 0 = désactivé
+    opener_resume_heart: int = 50           # après une attente, reprise quand un ouvreur l'atteint
+    # Plus d'ouvreur : le bot finit le tour sans ouvrir, puis à la sélection
+    # d'étage : "wait" = attend que le cœur remonte, "stop" = s'arrête.
+    when_no_opener: str = "wait"
+    opener_refused_cooldown_min: float = 60.0  # ouvreur refusé par le jeu : mis de côté X min
     reward_click_interval_s: float = 0.5
     idle_detect_s: float = 3.0              # immobile depuis X s = relancer le déplacement
     max_battle_duration_s: float = 300.0
@@ -39,7 +44,7 @@ class Config:
     # Mini-jeu de désamorçage.
     disarm_training: bool = True            # varier le moment du clic pour apprendre (§5.3 quater)
     disarm_bet_after_s: float = 4.0         # coffre dur : parier sur la réaction la plus fréquente après X s
-    disarm_retry_bet_after_s: float = 20.0  # 2e essai : idem, plus prudent
+    disarm_retry_bet_after_s: float = 5.0   # 2e essai : idem (attendre plus ne sert à rien : vitesse et zone fixes)
 
     def floor_index(self, run: int) -> int:
         """Numéro du bouton d'étage (0 = premier) pour le tour `run`."""
@@ -63,6 +68,12 @@ class Config:
             errors.append("chest_opener_slots est vide")
         if any(s not in range(1, 7) for s in self.chest_opener_slots):
             errors.append("chest_opener_slots : cases de 1 à 6 uniquement")
+        if not 0 <= self.opener_min_heart <= 100:
+            errors.append("opener_min_heart : de 0 (désactivé) à 100")
+        if not 1 <= self.opener_resume_heart <= 100:
+            errors.append("opener_resume_heart : de 1 à 100")
+        if self.opener_min_heart and self.opener_resume_heart < self.opener_min_heart:
+            errors.append("opener_resume_heart doit être au moins égal à opener_min_heart")
         if self.when_no_opener not in ("wait", "stop"):
             errors.append('when_no_opener : "wait" ou "stop"')
         return errors

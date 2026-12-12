@@ -16,6 +16,7 @@ from app.bot.config import Config  # noqa: E402
 from app.bot.machine import CHEST, EXIT, Bot  # noqa: E402
 from app.bot.stats import Stats  # noqa: E402
 from app.core import layout as L  # noqa: E402
+from app.vision.hearts import HeartReading  # noqa: E402
 from app.vision.screens import Screen, ScreenState  # noqa: E402
 
 DT = 0.1
@@ -39,7 +40,8 @@ class FakeActuator:
 class Sim:
     """Fait défiler des écrans simulés, une décision toutes les 0,1 s."""
 
-    def __init__(self, cfg: Config | None = None, disarm_outcome="reussi", disarm_clicks=1):
+    def __init__(self, cfg: Config | None = None, disarm_outcome="reussi", disarm_clicks=1,
+                 hearts: dict[int, int | None] | None = None):
         self.cfg = cfg or Config()
         self.act = FakeActuator()
         self.stats = Stats()
@@ -49,8 +51,14 @@ class Sim:
         self.last_motion = -1e9
         self.disarm_outcome = disarm_outcome
         self.disarm_clicks = disarm_clicks
+        self.hearts = hearts             # None : pas de lecteur de cœur
+        self.uncertain = False
         self.bot = Bot(self.cfg, self.act, self.stats, self._disarm, self.incidents.append,
-                       self._motion_reset, 0.0)
+                       self._motion_reset, 0.0,
+                       read_hearts=None if hearts is None else self._read_hearts)
+
+    def _read_hearts(self, slots):
+        return {s: HeartReading(self.hearts.get(s), self.uncertain, 0.9) for s in slots}
 
     def _disarm(self):
         self.disarms += 1
@@ -240,6 +248,135 @@ class TestPositions(unittest.TestCase):
         x, y = L.OPENER_SLOTS[5].center_px(1920, 1080)
         self.assertLess(abs(x - 986), 60)
         self.assertLess(abs(y - 903), 20)
+
+
+class TestOuvreurs(unittest.TestCase):
+    """Étape E : cœur (fortitude) des ouvreurs."""
+
+    def chest(self, s, who_s=1.5):
+        s.run(Screen.CHEST_PROMPT, 0.5)
+        s.run(Screen.WHO_OPENS, who_s)
+
+    def test_premier_ouvreur_assez_de_coeur(self):
+        s = Sim(hearts={5: 25, 6: 80})          # seuil 30 par défaut
+        self.chest(s)
+        self.assertIn("ouvreur 6", s.act.names())
+        self.assertNotIn("ouvreur 5", s.act.names())
+        self.assertEqual(s.stats.hearts, {"5": 25, "6": 80})
+
+    def test_attend_une_lecture_stable(self):
+        s = Sim(hearts={5: 55, 6: 100})
+        s.run(Screen.WHO_OPENS, 0.3)             # anti-rebond
+        for v in (12, 47, 63, 80):               # fenêtre en animation : lectures changeantes
+            s.hearts[5] = v
+            s.run(Screen.WHO_OPENS, 0.2)
+        self.assertEqual(s.act.names(), [])
+        s.run(Screen.WHO_OPENS, 0.8)
+        self.assertEqual(s.act.names(), ["ouvreur 5"])
+
+    def test_seuil_desactive(self):
+        s = Sim(Config(opener_min_heart=0), hearts={5: 3, 6: 100})
+        self.chest(s)
+        self.assertIn("ouvreur 5", s.act.names())
+
+    def test_ouvreur_refuse(self):
+        s = Sim(hearts={5: 60, 6: 90})
+        self.chest(s, who_s=5)                   # l'écran reste : refus
+        names = s.act.names()
+        self.assertIn("ouvreur 5", names)
+        self.assertIn("ouvreur 6", names)
+        self.assertTrue(any("refusé" in i for i in s.incidents))
+        self.assertIsNone(s.bot.paused)
+
+    def test_coeur_douteux_capture(self):
+        s = Sim(hearts={5: 72, 6: 90})
+        s.uncertain = True
+        self.chest(s)
+        self.assertIn("coeur douteux", s.incidents)
+        self.assertIn("ouvreur 5", s.act.names())
+
+    def test_coeur_illisible_pause(self):
+        s = Sim(hearts={5: None, 6: None})
+        s.run(Screen.WHO_OPENS, 6)
+        self.assertIn("illisible", s.bot.paused)
+
+    def test_plus_d_ouvreur_fin_du_tour_puis_attente(self):
+        s = Sim(hearts={5: 20, 6: 10})
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        self.chest(s)
+        self.assertEqual(s.act.names()[-1], "Close")
+        self.assertEqual(s.bot.m.objective, EXIT)
+        self.assertEqual(s.stats.runs_without_opener, 1)
+        s.run(Screen.EXPLORATION, 4)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        s.run(Screen.CHEST_PROMPT, 1)            # coffre lâché sur le chemin
+        self.assertEqual(s.act.names()[-1], "Do nothing")
+        s.run(Screen.EXPLORATION, 4)
+        s.run(Screen.LOADING, 1)
+        s.run(Screen.DUNGEON_SELECT, 2)
+        self.assertEqual(s.stats.runs, 1)
+        self.assertIn("fortitude", s.bot.paused)
+        self.assertNotEqual(s.act.names()[-1], "étage")
+        # ouvreur 5 : 20 → 50 = 30 points × 5 min = 150 min
+        eta = s.bot.resume_at - s.t
+        self.assertAlmostEqual(eta / 60, 150, delta=2)
+        s.run(Screen.DUNGEON_SELECT, eta - 5)
+        self.assertIsNotNone(s.bot.paused)
+        s.run(Screen.DUNGEON_SELECT, 10)
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual(s.act.names()[-1], "étage")
+        self.assertFalse(s.bot.no_opener)
+        self.assertGreater(s.stats.heart_wait_min, 140)
+
+    def test_plus_d_ouvreur_reprise_manuelle(self):
+        s = Sim(hearts={5: 20, 6: 10})
+        self.chest(s)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertIsNotNone(s.bot.paused)
+        s.bot.resume(s.t)                        # F8
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names()[-1], "étage")
+
+    def test_plus_d_ouvreur_arret(self):
+        s = Sim(Config(when_no_opener="stop"), hearts={5: 20, 6: 10})
+        self.chest(s)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertTrue(s.bot.stopped)
+
+    def test_lecture_invraisemblable(self):
+        # Vu le 12/12 : NoalshaDesu à 90 lue « 20 », le bot passait à Kyara-Meru.
+        s = Sim(hearts={5: 90, 6: 100})
+        self.chest(s)
+        s.run(Screen.DISARM, 0.5)
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        s.hearts[5] = 20
+        s.run(Screen.CHEST_PROMPT, 0.5)
+        s.run(Screen.WHO_OPENS, 6)
+        self.assertNotIn("ouvreur 6", s.act.names())
+        self.assertIn("coeur invraisemblable", s.incidents)
+        self.assertIn("illisible", s.bot.paused)
+        s.bot.resume(s.t)                        # F8 : l'utilisateur a vérifié
+        s.run(Screen.WHO_OPENS, 1.5)
+        self.assertEqual(s.act.names()[-1], "ouvreur 6")   # 20 < 30 : 6 prend le relais
+
+    def test_noalshadesu_garde_la_main_jusqu_a_30(self):
+        s = Sim(hearts={5: 31, 6: 100})
+        self.chest(s)
+        self.assertEqual(s.act.names()[-1], "ouvreur 5")
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        s.hearts[5] = 29
+        self.chest(s)
+        self.assertEqual(s.act.names()[-1], "ouvreur 6")
+
+    def test_cout_du_coffre_note(self):
+        s = Sim(hearts={5: 80, 6: 100}, disarm_outcome="piege", disarm_clicks=2)
+        self.chest(s)
+        s.run(Screen.DISARM, 0.5)
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        s.hearts[5] = 74
+        self.chest(s)
+        self.assertEqual(s.stats.heart_changes[-1],
+                         {"slot": 5, "before": 80, "after": 74, "outcome": "piège"})
 
 
 if __name__ == "__main__":

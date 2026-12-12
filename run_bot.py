@@ -36,6 +36,7 @@ from app.core.capture import GameCapture  # noqa: E402
 from app.core.input import Mouse, key_press  # noqa: E402
 from app.core.layout import Box  # noqa: E402
 from app.core.window import bring_to_front, is_foreground, visible_fraction  # noqa: E402
+from app.vision.hearts import read_hearts  # noqa: E402
 from app.vision.screens import Screen, classify  # noqa: E402
 
 LOOP_S = 0.1
@@ -127,14 +128,21 @@ def main() -> None:
         log.info("  %s", calib.summary())
         return res
 
+    def hearts(slots):
+        return read_hearts(last_frame, slots)
+
     now = time.perf_counter()
-    bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now)
+    bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now, read_hearts=hearts)
 
     w, h = cap.size
     log.info("Bot lancé%s. Jeu %d×%d. Journal : %s", " en OBSERVATION (aucun clic)" if observe else "",
              w, h, log_path.name)
     log.info("Étage(s) %s, ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
              cfg.floors, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
+    log.info("Cœur : %s ; plus d'ouvreur → fin du tour puis %s.",
+             f"pas d'ouverture sous {cfg.opener_min_heart}, reprise à {cfg.opener_resume_heart}"
+             if cfg.opener_min_heart else "contrôle désactivé",
+             "attente" if cfg.when_no_opener == "wait" else "arrêt")
     log.info("Mini-jeu : %s", calib.summary())
     if cfg.stop_after_runs:
         log.info("Arrêt prévu après %d tour(s).", cfg.stop_after_runs)
