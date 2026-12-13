@@ -440,7 +440,7 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
     - pause « cœur des ouvreurs illisible » alors que le 1er ouvreur (90) était lisible : l'icône de poison de Kyara-Meru cachait son cœur. Désormais un ouvreur lisible et assez en forme suffit (une lecture *invraisemblable* met toujours en pause) ;
     - pause « curseur figé » : perso principal bas en PV, écran rouge et trouble, le curseur blanc tombe à ≈ 225 de luminosité au lieu de 255, sous le seuil. Seuil abaissé à 185 : 744 images de plus lues sur les 17 940 enregistrées, aucune position changée ;
     - capture « cœur douteux » à presque chaque coffre (88 sur 87), lectures pourtant justes et sûres : une seule image sous le seuil suffisait (bordure clignotante de la carte choisie). Le doute doit maintenant durer 0,5 s ;
-  - reste à faire : l'interface (phase 5).
+  - reste à faire : l'interface (phase 5), conception à valider dans `docs/INTERFACE.md`.
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.
