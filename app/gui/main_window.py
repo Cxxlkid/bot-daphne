@@ -22,9 +22,11 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHB
 
 from app.bot import config as config_mod
 from app.bot.config import Config
+from app.bot.flames import FLAMES_PATH, Flames
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
+from app.gui.dashboard_widgets import FlameRow
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
@@ -34,7 +36,6 @@ ROOT = Path(__file__).resolve().parents[2]
 THEME = Path(__file__).with_name("theme.qss")
 BANNER = ROOT / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
 POLL_MS = 500
-FLAMES_TOTAL = 3
 
 RunnerFactory = Callable[[Config, Path, Path], BotRunner]
 
@@ -126,8 +127,10 @@ class MainWindow(QMainWindow):
                  load_config: Callable[[], Config] = config_mod.load,
                  save_config: Callable[[Config], None] = config_mod.save,
                  find_game=get_game_window, feed: EventFeed | None = None,
-                 manage_placement: bool = True, tray: bool = True):
+                 manage_placement: bool = True, tray: bool = True,
+                 flames_path: Path | None = FLAMES_PATH):
         super().__init__()
+        self.flames_path = flames_path
         self.log_dir = log_dir
         self.observe = observe
         self.load_config = load_config
@@ -247,11 +250,24 @@ class MainWindow(QMainWindow):
             grid.addWidget(card, i // 4, i % 4)
         lay.addLayout(grid)
 
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        flames_card, flames_body = self._panel("flame", tr("flames"))
+        self.flame_row = FlameRow()
+        flames_body.addWidget(self.flame_row, 0, Qt.AlignHCenter)
         self.flames_label = QLabel()
+        self.flames_label.setObjectName("panelSub")
+        self.flames_label.setAlignment(Qt.AlignHCenter)
+        flames_body.addWidget(self.flames_label)
+        row.addWidget(flames_card)
+        hearts_card, hearts_body = self._panel("heart", tr("hearts"))
         self.hearts_label = QLabel()
-        for w in (self.flames_label, self.hearts_label):
-            w.setTextFormat(Qt.RichText)
-            lay.addWidget(w)
+        self.hearts_label.setObjectName("panelSub")
+        self.hearts_label.setWordWrap(True)
+        hearts_body.addWidget(self.hearts_label)
+        hearts_body.addStretch(1)
+        row.addWidget(hearts_card, 1)
+        lay.addLayout(row)
 
         head = QHBoxLayout()
         title = QLabel(tr("events"))
@@ -267,6 +283,27 @@ class MainWindow(QMainWindow):
         self.events.itemDoubleClicked.connect(self._open_capture)
         lay.addWidget(self.events, 1)
         return page
+
+    @staticmethod
+    def _panel(icon: str, title: str) -> tuple[QFrame, QVBoxLayout]:
+        """Cadre du tableau de bord : icône et titre doré, puis le contenu."""
+        card = QFrame()
+        card.setObjectName("card")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(6)
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        pic = QLabel()
+        pic.setObjectName("cardIcon")
+        pic.setPixmap(icons.pixmap(icon, "title", 18))
+        head.addWidget(pic)
+        label = QLabel(title)
+        label.setObjectName("panelTitle")
+        head.addWidget(label)
+        head.addStretch(1)
+        lay.addLayout(head)
+        return card, lay
 
     def _build_tray(self) -> QSystemTrayIcon:
         tray = QSystemTrayIcon(app_icon(), self)
@@ -398,6 +435,7 @@ class MainWindow(QMainWindow):
         if snap is not None and not alive and snap.state != "arret":
             snap.state = "arret"
         self._show_state(snap, alive)
+        self._show_flames(snap if alive else None)
         if snap is not None:
             self._show_stats(snap)
             title = should_notify(self.prev, snap)
@@ -470,22 +508,27 @@ class MainWindow(QMainWindow):
         c["stat_poison"].set(s["poison_cures"])
         c["stat_defeats"].set(s["defeats"])
 
-        pal = themes.palette()
-        head = (f"<span style='font-family:{pal['title_font']}; font-size:11pt; "
-                f"color:{pal['title']}'>")
-        back = sorted(snap.flames_back)
-        lit = max(0, FLAMES_TOTAL - len(back))
-        dots = (f"<span style='font-size:14pt; color:{pal['accent']}'>" + "●" * lit + "</span>"
-                + f"<span style='font-size:14pt; color:{pal['help']}'>"
-                + "●" * (FLAMES_TOTAL - lit) + "</span>")
-        detail = (tr("flames_back", n=len(back), h=time.strftime("%H:%M", time.localtime(back[0])))
-                  if back else tr("flames_all"))
-        muted = f"<span style='color:{pal['muted']}'>"
-        self.flames_label.setText(f"{head}{tr('flames')}</span> &nbsp;{dots}&nbsp; {muted}{detail}</span>")
         hearts = s.get("hearts") or {}
         text = (", ".join(f"{tr('slot', n=k)} = {v}" for k, v in sorted(hearts.items()))
                 if hearts else tr("hearts_none"))
-        self.hearts_label.setText(f"{head}{tr('hearts')}</span> &nbsp;{muted}{text}</span>")
+        self.hearts_label.setText(text)
+
+    def _show_flames(self, snap: Snapshot | None) -> None:
+        """Bot en marche : flammes de son état ; sinon, celles de flammes.json
+        (lu seulement), pour voir la recharge avant de lancer le bot."""
+        cfg = self.cfg if snap is not None and self.cfg else self.settings.saved_cfg
+        now = time.time()
+        if snap is not None:
+            back = list(snap.flames_back)
+        elif self.flames_path is not None:
+            back = Flames(self.flames_path, recharge_h=cfg.flame_recharge_h).recharge_times(now)
+        else:
+            back = []
+        self.flame_row.set_state(back, cfg.flame_recharge_h, now)
+        back = sorted(t for t in back if t > now)
+        self.flames_label.setText(
+            tr("flames_back", n=len(back), h=time.strftime("%H:%M", time.localtime(back[0])))
+            if back else tr("flames_all"))
 
     def _pull_events(self) -> None:
         for e in self.feed.since(self.last_seq):

@@ -21,6 +21,8 @@ QFrame#card { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @card_h
 QFrame#card:hover { border-color: @line_hi@; }
 QLabel#cardValue { font-family: "@title_font@"; font-size: 21pt; color: @value@; background: transparent; }
 QLabel#cardIcon, QLabel#sectionIcon { background: transparent; }
+QLabel#panelTitle { font-family: "@title_font@"; font-size: 11pt; color: @title@; background: transparent; }
+QLabel#panelSub { color: @muted@; font-size: 9pt; background: transparent; }
 QLabel#cardLabel { color: @muted@; font-size: 9pt; background: transparent; }
 QLabel#cardSub { color: @accent@; font-size: 9pt; background: transparent; }
 

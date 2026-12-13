@@ -189,8 +189,9 @@ def _skull(p):
 
 
 # ------------------------------------------------------- flammes, cœur, clé
-@_icon("flame")
-def _flame(p):
+def flame_paths() -> tuple[QPainterPath, QPainterPath]:
+    """Flamme (contour, cœur de la flamme) sur la grille 24 × 24 : sert à
+    l'icône et aux grandes flammes du tableau de bord."""
     f = QPainterPath(QPointF(12, 2.5))
     f.cubicTo(13, 7, 18.5, 9, 18.5, 14.5)
     f.cubicTo(18.5, 18.6, 15.6, 21.3, 12, 21.3)
@@ -198,13 +199,20 @@ def _flame(p):
     f.cubicTo(5.5, 11.8, 7.4, 10.2, 8.8, 8.2)
     f.cubicTo(9.2, 10.2, 10.2, 11.4, 11.5, 11.6)
     f.cubicTo(10.8, 8.6, 11.2, 5.4, 12, 2.5)
-    p.drawPath(f)
+    f.closeSubpath()
     g = QPainterPath(QPointF(12, 13))
     g.cubicTo(13.8, 15, 14.8, 16.4, 14.8, 17.8)
     g.cubicTo(14.8, 19.3, 13.5, 20.2, 12, 20.2)
     g.cubicTo(10.5, 20.2, 9.2, 19.3, 9.2, 17.8)
     g.cubicTo(9.2, 16.2, 10.6, 15, 12, 13)
-    p.drawPath(g)
+    g.closeSubpath()
+    return f, g
+
+
+@_icon("flame")
+def _flame(p):
+    for path in flame_paths():
+        p.drawPath(path)
 
 
 @_icon("heart")

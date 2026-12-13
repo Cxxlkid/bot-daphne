@@ -220,3 +220,15 @@ Captures et tests toujours **hors écran** (`QT_QPA_PLATFORM=offscreen`) : l'uti
 | Événements | une icône par type (`EVENT_ICONS`), dans la couleur de l'événement |
 
 En réserve pour V2–V4 : flamme, cœur, avertissement, fenêtre, appareil photo. Captures : `v1_tableau_<thème>.png`, `v1_reglages_<thème>.png`.
+
+### V2 : flammes dessinées (faite)
+
+`app/gui/dashboard_widgets.py` (`FlameRow`) : sur le tableau de bord, une carte « Flammes » à côté d'une carte « Cœur des ouvreurs » (que V3 remplacera par le groupe).
+
+- **Flamme prête** : pleine, dégradé de l'accent du thème, cœur clair, halo fixe, « prête » dessous.
+- **Flamme en recharge** : contour gris qui **se remplit de bas en haut** à mesure qu'elle revient, avec « retour 23:24 » et le temps restant (« 49 min », « 2 h 33 »).
+- Ordre : les prêtes à gauche, puis la plus proche du retour. Aucune animation (choix de l'utilisateur).
+- Bot en marche : état du bot (`Snapshot.flames_back`). Bot arrêté : `flammes.json` **lu seulement**, pour voir la recharge avant de lancer le bot.
+- Même dessin de flamme que l'icône (`icons.flame_paths()`).
+
+Captures : `v2_tableau_<thème>.png` (1 prête, 2 en recharge).
