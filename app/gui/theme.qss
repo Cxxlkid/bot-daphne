@@ -126,3 +126,8 @@ QLabel#alertTitle { font-family: "@title_font@"; font-size: 13pt; font-weight: 7
 QLabel#alertReason { color: @text@; font-size: 10pt; background: transparent; }
 QLabel#alertWhen { color: @muted@; font-size: 8.5pt; background: transparent; }
 QLabel#alertThumb { background: @list_bg@; border: 1px solid @alert_border@; border-radius: 4px; color: @help@; font-size: 8.5pt; }
+
+/* Onglets Récap et Vérification (G4) */
+QPlainTextEdit#recapText { background: @list_bg@; color: @text@; border: 1px solid @line@; border-radius: 6px; padding: 8px; }
+QLabel#checkScreen { font-family: "@title_font@"; font-size: 18pt; color: @value@; background: transparent; }
+QLabel#checkScreen[unknown="true"] { color: @warn@; }

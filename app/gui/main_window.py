@@ -31,6 +31,8 @@ from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
 from app.gui.settings_tab import SettingsTab
+from app.gui.recap_tab import RecapTab
+from app.gui.check_tab import CheckTab
 from app.gui.widgets import Vignette
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -184,11 +186,13 @@ class MainWindow(QMainWindow):
         self.settings = SettingsTab(self.load_config, self.save_config)
         self.settings.saved.connect(self._settings_saved)
         tabs.addTab(self.settings, tr("tab_settings"))
-        for key, msg in (("tab_recap", "coming_g4"), ("tab_check", "coming_g4")):
-            w = QLabel(tr(msg))
-            w.setObjectName("placeholder")
-            w.setAlignment(Qt.AlignCenter)
-            tabs.addTab(w, tr(key))
+        self.recap = RecapTab(self.log_dir)
+        tabs.addTab(self.recap, tr("tab_recap"))
+        old_check = getattr(self, "check", None)
+        if old_check is not None:
+            old_check.stop()             # changement de langue : on repart à zéro
+        self.check = CheckTab(lambda: self.settings.saved_cfg.game_window_title, self.running)
+        tabs.addTab(self.check, tr("tab_check"))
         tabs.setIconSize(QSize(18, 18))
         for i, name in enumerate(TAB_ICONS):
             tabs.setTabIcon(i, icons.qicon(name, "muted", on="title"))
@@ -380,6 +384,7 @@ class MainWindow(QMainWindow):
     def start(self) -> None:
         if self.running():
             return
+        self._stop_check()
         if self.settings.dirty():
             ans = QMessageBox.question(self, tr("app_title"), tr("save_before_start"))
             if ans == QMessageBox.Yes and not self.settings.save():
@@ -407,6 +412,15 @@ class MainWindow(QMainWindow):
         self.thread = threading.Thread(target=self.runner.run, name="bot", daemon=True)
         self.thread.start()
         self.poll()
+
+    def _stop_check(self) -> None:
+        """Une seule capture du jeu à la fois : la vérification s'arrête
+        avant que le bot démarre."""
+        w = self.check.watcher
+        if w is not None and w.running():
+            w.stop()
+            if w.thread is not None:
+                w.thread.join(timeout=2)
 
     def toggle_pause(self) -> None:
         if not self.running() or self.runner is None:
@@ -678,6 +692,7 @@ class MainWindow(QMainWindow):
                 self.stop()
             event.ignore()               # on ferme quand le bot a écrit son récap (poll)
             return
+        self._stop_check()
         if self.tray is not None:
             self.tray.hide()
         import logging

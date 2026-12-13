@@ -108,7 +108,7 @@ La phase 5 prépare la place sans faire le travail complet :
 | G1 ✅ | `BotRunner` extrait de `run_bot.py`, sans changement de comportement | 96 tests + 10 min de séance en ligne de commande |
 | G2 ✅ | Fenêtre PySide6 et thème sombre, tableau de bord, Démarrer / Pause / Arrêter, compteurs et événements en direct, notification de pause involontaire | séance de 20 min lancée depuis la fenêtre ; F8 / F9 toujours actifs |
 | G3 ✅ | Onglet Réglages (grille des cases, validation, enregistrement), français / anglais | tests : chaque réglage aller-retour fenêtre → `config.json` → `Config` ; valeurs fausses refusées |
-| G4 | Onglets Récap et Vérification | vérification à la main sur le jeu |
+| G4 ✅ (code) | Onglets Récap et Vérification (§12) | tests ; reste : vérification à la main sur le jeu |
 | G5 | Profils (structure, migration du `config.json` actuel) | tests de migration |
 | G6 | Séance longue lancée depuis la fenêtre | ≥ 1 h sans intervention |
 
@@ -275,3 +275,26 @@ Choix de l'utilisateur : graphique, vignettage, polices Cinzel, et pas de doublo
   - Couleurs de courbe `series1` / `series2` par thème, vérifiées avec le validateur de palette (luminosité pour fond sombre, écart pour les daltoniens).
 
 Captures : `v5_tableau_<thème>.png` (en marche), `v5_alerte_<thème>.png` (pause), `v5_reglages_<thème>.png`. Les données des captures sont un **exemple fictif** (45 min simulées), pas une vraie séance.
+
+## 12. G4 : onglets Récap et Vérification (14/12)
+
+Codé et testé hors écran (163 tests). **Reste à voir sur le jeu** (l'onglet Vérification avec le vrai jeu).
+
+### Récap (`app/gui/recap_tab.py`)
+
+- Le texte de `logs/recap.txt` (réécrit chaque minute par le bot) ; liste déroulante pour relire les sessions précédentes (`recap_AAAAMMJJ_HHMM.txt`, la plus récente d'abord). Relu toutes les 5 s quand l'onglet est ouvert, seulement s'il a changé (la position de lecture est gardée).
+- **Copier** (presse-papiers), **Dossier des captures** (`logs/incidents/`), **Journal complet** (dernier `bot_*.log`).
+- **Ce que le bot a appris**, en phrases simples : mini-jeu des coffres (timing maîtrisé ou en apprentissage, nombre d'essais notés, depuis `calibration.json`) et résurrection (réussites / essais, réglage retenu, depuis `revive.json`). Lecture seule.
+- Le récap lui-même reste en français (écrit par le bot) ; l'interface le signale en anglais.
+
+### Vérification (`app/gui/check_tab.py`, `app/gui/watcher.py`)
+
+- Même boucle que `tools/watch.py` (qui reste tel quel), dans un fil à part : **ne clique jamais, ne touche pas au clavier** ; on peut jouer pendant la vérification.
+- Écran reconnu en grand (orange si « inconnu »), depuis combien de temps, images analysées, taille du jeu ; liste des changements d'écran avec la durée du précédent.
+- Écran inconnu affiché ≥ 1 s : image enregistrée dans `captures/watch/<date>/` (une par apparition), bouton **Écrans inconnus** pour ouvrir le dossier.
+- Avertissement si le jeu est recouvert (< 90 % visible), ou si le jeu est introuvable.
+- **Une seule capture du jeu à la fois** : bouton grisé pendant que le bot tourne ; **Démarrer** arrête d'abord une vérification en cours ; fermer la fenêtre aussi.
+
+Pas encore fait : le réglage « Rester visible pendant que le bot tourne (2e écran) » de §3.4 (aujourd'hui la fenêtre se place seule, `placement.py`).
+
+Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<thème>.png` (faux jeu, données d'exemple).
