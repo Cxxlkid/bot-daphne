@@ -2,3 +2,4 @@ dxcam
 opencv-python
 numpy
 mss
+PySide6-Essentials

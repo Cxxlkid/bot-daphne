@@ -1,0 +1,50 @@
+/* Thème sombre, sobre : fond ardoise, accent ambre (flammes, zones du mini-jeu).
+   Tout le style de la fenêtre est ici : on peut le changer sans toucher au code. */
+
+* { font-family: "Segoe UI"; font-size: 10pt; color: #e4e6ea; }
+QMainWindow, QWidget#root { background: #1b1f25; }
+QTabWidget::pane { border: 1px solid #2c323c; border-radius: 8px; background: #1f242b; top: -1px; }
+QTabBar::tab { background: transparent; color: #9aa3b0; padding: 8px 18px; border: none;
+               border-bottom: 2px solid transparent; }
+QTabBar::tab:selected { color: #f2b350; border-bottom: 2px solid #f2b350; }
+QTabBar::tab:hover:!selected { color: #d6dae0; }
+
+QFrame#card { background: #262c35; border: 1px solid #303845; border-radius: 10px; }
+QLabel#cardValue { font-size: 20pt; font-weight: 600; color: #f4f5f7; }
+QLabel#cardLabel { color: #9aa3b0; font-size: 9pt; }
+QLabel#cardSub { color: #f2b350; font-size: 9pt; }
+
+QLabel#stateLabel { font-size: 15pt; font-weight: 700; letter-spacing: 1px; }
+QLabel#stateLabel[state="idle"]      { color: #9aa3b0; }
+QLabel#stateLabel[state="demarrage"] { color: #f2b350; }
+QLabel#stateLabel[state="marche"]    { color: #5fd08a; }
+QLabel#stateLabel[state="pause"]     { color: #f2b350; }
+QLabel#stateLabel[state="attente"]   { color: #6fb3f2; }
+QLabel#stateLabel[state="arret"]     { color: #e06c6c; }
+QLabel#stateDetail { color: #b8bec8; }
+QLabel#muted { color: #8a93a0; }
+QLabel#badge { background: #3a2f1a; color: #f2b350; border-radius: 6px; padding: 2px 8px;
+               font-size: 9pt; font-weight: 600; }
+QLabel#banner { background: #232830; border-radius: 10px; }
+QLabel#placeholder { color: #8a93a0; font-size: 11pt; }
+
+QPushButton { background: #2c333e; border: 1px solid #3a4350; border-radius: 8px;
+              padding: 7px 16px; min-width: 90px; }
+QPushButton:hover { background: #343c48; }
+QPushButton:pressed { background: #252b34; }
+QPushButton:disabled { color: #5d6570; background: #23282f; border-color: #2c323c; }
+QPushButton#primary { background: #e09a2e; color: #1b1f25; border: none; font-weight: 700; }
+QPushButton#primary:hover { background: #f2b350; }
+QPushButton#primary:disabled { background: #4a4030; color: #7d7466; }
+QPushButton#danger:hover { background: #5a2d2d; border-color: #7a3a3a; }
+
+QComboBox { background: #262c35; border: 1px solid #3a4350; border-radius: 6px; padding: 4px 8px; }
+QComboBox:disabled { color: #b8bec8; }
+QListWidget { background: #1b1f25; border: 1px solid #2c323c; border-radius: 8px; padding: 4px; }
+QListWidget::item { padding: 1px 4px; }
+QListWidget::item:selected { background: #2f3742; color: #f4f5f7; }
+QToolTip { background: #262c35; color: #e4e6ea; border: 1px solid #3a4350; }
+QScrollBar:vertical { background: transparent; width: 10px; }
+QScrollBar::handle:vertical { background: #3a4350; border-radius: 5px; min-height: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

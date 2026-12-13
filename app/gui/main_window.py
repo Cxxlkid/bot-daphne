@@ -1,0 +1,452 @@
+"""Fenêtre principale (étape G2 de docs/INTERFACE.md) : tableau de bord en
+direct, Démarrer / Pause / Arrêter, notification de pause involontaire.
+
+Le bot tourne dans un fil à part (`BotRunner.run`) ; la fenêtre lit son état
+(`snapshot()`) et ses événements (`EventFeed`) 2 fois par seconde. F8 / F9
+restent actifs pendant que le bot tourne, même quand le jeu a le focus.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QListWidget, QListWidgetItem, QMainWindow, QMenu,
+                               QMessageBox, QPushButton, QSizePolicy, QSystemTrayIcon,
+                               QTabWidget, QVBoxLayout, QWidget)
+
+from app.bot import config as config_mod
+from app.bot.config import Config
+from app.bot.runner import BotRunner, Snapshot, setup_logging
+from app.core.window import get_game_window
+from app.gui import placement
+from app.gui.events import Event, EventFeed, clock
+from app.gui.i18n import tr
+
+ROOT = Path(__file__).resolve().parents[2]
+THEME = Path(__file__).with_name("theme.qss")
+BANNER = ROOT / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
+POLL_MS = 500
+FLAMES_TOTAL = 3
+KIND_COLORS = {"info": "#c9ced6", "ok": "#5fd08a", "warn": "#f2b350", "error": "#e06c6c"}
+
+RunnerFactory = Callable[[Config, Path, Path], BotRunner]
+
+
+def app_icon() -> QIcon:
+    """Petite flamme ambre sur fond ardoise (pas de fichier image à livrer)."""
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor("#262c35"))
+    p.setPen(Qt.NoPen)
+    p.drawRoundedRect(2, 2, 60, 60, 14, 14)
+    p.setBrush(QColor("#e09a2e"))
+    p.drawEllipse(18, 22, 28, 32)
+    p.setBrush(QColor("#f7d27a"))
+    p.drawEllipse(26, 34, 12, 16)
+    p.end()
+    return QIcon(pm)
+
+
+class StatCard(QFrame):
+    def __init__(self, label: str):
+        super().__init__()
+        self.setObjectName("card")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(0)
+        self.value = QLabel("0")
+        self.value.setObjectName("cardValue")
+        self.label = QLabel(label)
+        self.label.setObjectName("cardLabel")
+        self.sub = QLabel("")
+        self.sub.setObjectName("cardSub")
+        for w in (self.value, self.label, self.sub):
+            lay.addWidget(w)
+
+    def set(self, value, sub: str = "") -> None:
+        self.value.setText(str(value))
+        self.sub.setText(sub)
+
+
+def format_duration(s: float) -> str:
+    m = int(s // 60)
+    return f"{m // 60} h {m % 60:02d}" if m >= 60 else f"{m} min"
+
+
+def should_notify(prev: Snapshot | None, snap: Snapshot) -> str | None:
+    """Titre de la notification à envoyer, ou None. Seulement une pause que
+    le bot a décidée seul, ou un arrêt sur une erreur ; jamais F8 / F9 /
+    boutons, ni les attentes prévues (fortitude, flammes)."""
+    was = prev.state if prev else None
+    if snap.state == "pause" and not snap.manual and was != "pause":
+        return tr("notif_pause")
+    if snap.state == "arret" and snap.error and was != "arret":
+        return tr("notif_error")
+    return None
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, log_dir: Path = ROOT / "logs", observe: bool = False,
+                 runner_factory: RunnerFactory | None = None,
+                 load_config: Callable[[], Config] = config_mod.load,
+                 find_game=get_game_window, feed: EventFeed | None = None,
+                 manage_placement: bool = True, tray: bool = True):
+        super().__init__()
+        self.log_dir = log_dir
+        self.observe = observe
+        self.load_config = load_config
+        self.find_game = find_game
+        self.manage_placement = manage_placement
+        self.runner_factory = runner_factory or self._default_runner
+        self.feed = feed or EventFeed()
+        import logging
+        logging.getLogger("bot").addHandler(self.feed)
+
+        self.runner: BotRunner | None = None
+        self.thread: threading.Thread | None = None
+        self.cfg: Config | None = None
+        self.prev: Snapshot | None = None
+        self.last_seq = 0
+        self.minimize_while_running = False
+        self.closing = False
+        self.notifications: list[tuple[str, str]] = []     # (titre, texte), pour les tests
+
+        self.setWindowTitle(tr("app_title") + (" — observation" if observe else ""))
+        self.setWindowIcon(app_icon())
+        self.resize(920, 680)
+        self._build()
+        self.tray = self._build_tray() if tray and QSystemTrayIcon.isSystemTrayAvailable() else None
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(POLL_MS)
+        self.poll()
+
+    # ------------------------------------------------------------- construction
+    def _build(self) -> None:
+        root = QWidget()
+        root.setObjectName("root")
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(14, 12, 14, 14)
+        tabs = self.tabs = QTabWidget()
+        tabs.addTab(self._build_dashboard(), tr("tab_dashboard"))
+        for key, msg in (("tab_settings", "coming_g3"), ("tab_recap", "coming_g4"),
+                         ("tab_check", "coming_g4")):
+            w = QLabel(tr(msg))
+            w.setObjectName("placeholder")
+            w.setAlignment(Qt.AlignCenter)
+            tabs.addTab(w, tr(key))
+        outer.addWidget(tabs)
+        self.setCentralWidget(root)
+
+    def _build_dashboard(self) -> QWidget:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(14)
+
+        self.banner = QLabel()
+        self.banner.setObjectName("banner")
+        self.banner.setAlignment(Qt.AlignCenter)
+        if BANNER.exists():
+            self.banner.setPixmap(QPixmap(str(BANNER)).scaledToHeight(110, Qt.SmoothTransformation))
+        else:
+            self.banner.hide()
+        lay.addWidget(self.banner)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel(tr("profile")))
+        self.profile = QComboBox()
+        self.profile.addItem(tr("profile_default"))
+        self.profile.setEnabled(False)          # un seul profil pour l'instant (étape G5)
+        self.profile.setMinimumWidth(260)
+        top.addWidget(self.profile)
+        top.addStretch(1)
+        if self.observe:
+            badge = QLabel(tr("observation_badge"))
+            badge.setObjectName("badge")
+            top.addWidget(badge)
+        lay.addLayout(top)
+
+        status = QHBoxLayout()
+        left = QVBoxLayout()
+        left.setSpacing(2)
+        self.state_label = QLabel()
+        self.state_label.setObjectName("stateLabel")
+        self.state_detail = QLabel()
+        self.state_detail.setObjectName("stateDetail")
+        self.state_detail.setWordWrap(True)
+        left.addWidget(self.state_label)
+        left.addWidget(self.state_detail)
+        status.addLayout(left, 1)
+        self.btn_start = QPushButton(tr("btn_start"))
+        self.btn_start.setObjectName("primary")
+        self.btn_pause = QPushButton()
+        self.btn_stop = QPushButton()
+        self.btn_stop.setObjectName("danger")
+        self.btn_start.clicked.connect(self.start)
+        self.btn_pause.clicked.connect(self.toggle_pause)
+        self.btn_stop.clicked.connect(self.stop)
+        for b in (self.btn_start, self.btn_pause, self.btn_stop):
+            b.setCursor(Qt.PointingHandCursor)
+            status.addWidget(b)
+        lay.addLayout(status)
+
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        self.cards = {k: StatCard(tr(k)) for k in (
+            "stat_runs", "stat_battles", "stat_chests", "stat_disarm",
+            "stat_traps", "stat_revives", "stat_poison", "stat_defeats")}
+        for i, card in enumerate(self.cards.values()):
+            card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            grid.addWidget(card, i // 4, i % 4)
+        lay.addLayout(grid)
+
+        self.flames_label = QLabel()
+        self.hearts_label = QLabel()
+        for w in (self.flames_label, self.hearts_label):
+            w.setTextFormat(Qt.RichText)
+            lay.addWidget(w)
+
+        head = QHBoxLayout()
+        title = QLabel(tr("events"))
+        title.setStyleSheet("font-weight: 600;")
+        head.addWidget(title)
+        head.addStretch(1)
+        hint = QLabel(tr("see_capture"))
+        hint.setObjectName("muted")
+        head.addWidget(hint)
+        lay.addLayout(head)
+        self.events = QListWidget()
+        self.events.itemDoubleClicked.connect(self._open_capture)
+        lay.addWidget(self.events, 1)
+        return page
+
+    def _build_tray(self) -> QSystemTrayIcon:
+        tray = QSystemTrayIcon(app_icon(), self)
+        tray.setToolTip(tr("app_title"))
+        menu = QMenu()
+        show = QAction(tr("tray_show"), menu)
+        show.triggered.connect(self._restore)
+        menu.addAction(show)
+        tray.setContextMenu(menu)
+        tray.activated.connect(lambda reason: self._restore()
+                               if reason == QSystemTrayIcon.Trigger else None)
+        tray.show()
+        return tray
+
+    # ----------------------------------------------------------------- actions
+    def _default_runner(self, cfg: Config, log_dir: Path, log_path: Path) -> BotRunner:
+        return BotRunner(cfg, log_dir, observe=self.observe, log_path=log_path)
+
+    def running(self) -> bool:
+        return self.thread is not None and self.thread.is_alive()
+
+    def start(self) -> None:
+        if self.running():
+            return
+        try:
+            cfg = self.load_config()
+        except ValueError as e:
+            QMessageBox.warning(self, tr("app_title"), tr("config_invalid", e=e))
+            return
+        game = self.find_game(cfg.game_window_title)
+        if game is None:
+            QMessageBox.warning(self, tr("app_title"), tr("game_missing"))
+            return
+        self.cfg = cfg
+        if self.manage_placement:
+            self._free_the_game(game)
+        log_path = setup_logging(self.log_dir, console=False)
+        self.feed.clear()
+        self.events.clear()
+        self.last_seq = 0
+        self.prev = None
+        self.runner = self.runner_factory(cfg, self.log_dir, log_path)
+        self.thread = threading.Thread(target=self.runner.run, name="bot", daemon=True)
+        self.thread.start()
+        self.poll()
+
+    def toggle_pause(self) -> None:
+        if not self.running() or self.runner is None:
+            return
+        if self.runner.snapshot().state in ("pause", "attente"):
+            self.runner.request_resume()
+        else:
+            self.runner.request_pause()
+
+    def stop(self) -> None:
+        if self.running() and self.runner is not None:
+            self.runner.request_stop()
+
+    def _free_the_game(self, game) -> None:
+        """La fenêtre ne doit pas recouvrir le jeu (la capture lit l'écran)."""
+        c = game.client
+        hwnd = int(self.winId())
+        p = placement.plan(placement.window_rect(hwnd), (c.left, c.top, c.right, c.bottom),
+                           screens := placement.monitors())
+        self.minimize_while_running = p.action == "minimize"
+        if p.action == "move" and p.screen is not None:
+            ans = QMessageBox.question(self, tr("overlap_title"), tr("overlap_move"))
+            if ans == QMessageBox.Yes:
+                r = placement.window_rect(hwnd)
+                placement.move_window(hwnd, screens[p.screen], (r[2] - r[0], r[3] - r[1]))
+            else:
+                self.minimize_while_running = True
+        if self.minimize_while_running:
+            self._add_event(Event(0, time.time(), tr("overlap_minimize"), "info"))
+            self.showMinimized()
+
+    def _restore(self) -> None:
+        self.showNormal()
+        self.raise_()
+
+    def _open_capture(self, item: QListWidgetItem) -> None:
+        name = item.data(Qt.UserRole)
+        if name:
+            path = self.log_dir / "incidents" / name
+            if path.exists():
+                os.startfile(path)  # noqa: S606 — ouvre l'image avec la visionneuse de Windows
+
+    def notify(self, title: str, text: str) -> None:
+        self.notifications.append((title, text))
+        if self.tray is not None:
+            self.tray.showMessage(title, text, app_icon(), 15000)
+
+    # ------------------------------------------------------------- mise à jour
+    def poll(self) -> None:
+        snap = self.runner.snapshot() if self.runner else None
+        alive = self.running()
+        if snap is not None and not alive and snap.state != "arret":
+            snap.state = "arret"
+        self._show_state(snap, alive)
+        if snap is not None:
+            self._show_stats(snap)
+            title = should_notify(self.prev, snap)
+            if title:
+                self.notify(title, snap.error or snap.reason)
+            self._follow_window(self.prev, snap)
+            self.prev = snap
+        self._pull_events()
+        if self.closing and not alive:
+            self.close()
+
+    def _follow_window(self, prev: Snapshot | None, snap: Snapshot) -> None:
+        """Un seul écran : réduite pendant que le bot tourne, revient à chaque
+        pause ou arrêt."""
+        if not self.minimize_while_running or prev is None or prev.state == snap.state:
+            return
+        if snap.state in ("pause", "arret"):
+            self._restore()
+        elif snap.state == "marche" and prev.state == "pause":
+            self.showMinimized()
+
+    def _show_state(self, snap: Snapshot | None, alive: bool) -> None:
+        keys = self.cfg.hotkeys if self.cfg else Config().hotkeys
+        state = snap.state if snap else "idle"
+        self.state_label.setText("●  " + tr(f"state_{state}"))
+        self.state_label.setProperty("state", state)
+        self.state_label.style().unpolish(self.state_label)
+        self.state_label.style().polish(self.state_label)
+        if snap is None:
+            detail = tr("idle_hint")
+        elif snap.error:
+            detail = tr("error_stop", e=snap.error)
+        elif state == "marche":
+            detail = tr("since", t=format_duration(time.time() - snap.started))
+        elif state == "attente" and snap.resume_at:
+            detail = f"{snap.reason} — " + tr("resume_around",
+                                               h=time.strftime("%H:%M", time.localtime(snap.resume_at)))
+        else:
+            detail = snap.reason
+        self.state_detail.setText(detail)
+        paused = state in ("pause", "attente")
+        self.btn_pause.setText(tr("btn_resume" if paused else "btn_pause", key=keys["start_pause"]))
+        self.btn_stop.setText(tr("btn_stop", key=keys["stop"]))
+        self.btn_start.setEnabled(not alive)
+        self.btn_pause.setEnabled(alive and state != "demarrage")
+        self.btn_stop.setEnabled(alive)
+        if self.tray is not None:
+            self.tray.setToolTip(f"{tr('app_title')} — {tr(f'state_{state}')}")
+
+    def _show_stats(self, snap: Snapshot) -> None:
+        s = snap.stats
+        if not s:
+            return
+        hours = max(1e-6, (time.time() - s.get("started", time.time())) / 3600)
+        ok = s["disarm_ok_first"] + s["disarm_ok_second"]
+        total = ok + s["disarm_traps"]
+        rev_total = s["revives"] + s["revives_missed"]
+        c = self.cards
+        c["stat_runs"].set(s["runs"], tr("per_hour", n=f"{s['runs'] / hours:.1f}"))
+        c["stat_battles"].set(s["battles"])
+        c["stat_chests"].set(s["chests"])
+        c["stat_disarm"].set(f"{ok}/{total}", f"{100 * ok / total:.0f} %" if total else "")
+        c["stat_traps"].set(s["disarm_traps"])
+        c["stat_revives"].set(f"{s['revives']}/{rev_total}" if rev_total else "0")
+        c["stat_poison"].set(s["poison_cures"])
+        c["stat_defeats"].set(s["defeats"])
+
+        back = sorted(snap.flames_back)
+        lit = max(0, FLAMES_TOTAL - len(back))
+        dots = ("<span style='font-size:14pt; color:#f2b350'>" + "●" * lit + "</span>"
+                + "<span style='font-size:14pt; color:#4a525e'>" + "●" * (FLAMES_TOTAL - lit) + "</span>")
+        detail = (tr("flames_back", n=len(back), h=time.strftime("%H:%M", time.localtime(back[0])))
+                  if back else tr("flames_all"))
+        self.flames_label.setText(f"<b>{tr('flames')}</b> &nbsp;{dots}&nbsp; "
+                                  f"<span style='color:#9aa3b0'>{detail}</span>")
+        hearts = s.get("hearts") or {}
+        text = (", ".join(f"{tr('slot', n=k)} = {v}" for k, v in sorted(hearts.items()))
+                if hearts else tr("hearts_none"))
+        self.hearts_label.setText(f"<b>{tr('hearts')}</b> &nbsp;"
+                                  f"<span style='color:#9aa3b0'>{text}</span>")
+
+    def _pull_events(self) -> None:
+        for e in self.feed.since(self.last_seq):
+            self._add_event(e)
+            self.last_seq = e.seq
+        # Capture rattachée après coup à l'événement le plus récent.
+        last = self.feed.last()
+        if last and last.capture and self.events.count():
+            item = self.events.item(0)
+            if item.data(Qt.UserRole + 1) == last.seq and not item.data(Qt.UserRole):
+                item.setData(Qt.UserRole, last.capture)
+                item.setText(item.text() + "  📷")
+
+    def _add_event(self, e: Event) -> None:
+        item = QListWidgetItem(f"{clock(e.t)}   {e.text}" + ("  📷" if e.capture else ""))
+        item.setForeground(QBrush(QColor(KIND_COLORS.get(e.kind, "#c9ced6"))))
+        item.setData(Qt.UserRole, e.capture)
+        item.setData(Qt.UserRole + 1, e.seq)
+        self.events.insertItem(0, item)          # le plus récent en haut
+        while self.events.count() > 200:
+            self.events.takeItem(self.events.count() - 1)
+
+    # -------------------------------------------------------------- fermeture
+    def closeEvent(self, event) -> None:  # noqa: N802 — nom imposé par Qt
+        if self.running():
+            if not self.closing:
+                ans = QMessageBox.question(self, tr("quit_title"), tr("quit_running"))
+                if ans != QMessageBox.Yes:
+                    event.ignore()
+                    return
+                self.closing = True
+                self.stop()
+            event.ignore()               # on ferme quand le bot a écrit son récap (poll)
+            return
+        if self.tray is not None:
+            self.tray.hide()
+        import logging
+        logging.getLogger("bot").removeHandler(self.feed)
+        event.accept()
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(920, 680)
