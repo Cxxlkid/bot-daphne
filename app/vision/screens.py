@@ -32,6 +32,7 @@ class Screen(str, Enum):
     REWARD = "recompense"
     MAP = "grande_carte"
     DEFEAT = "defaite"
+    REVIVE = "resurrection"
     CHAR_SHEET = "fiche_perso"
     SPELL_LIST = "liste_sorts"
     SPELL_TARGET = "sort_cible"
@@ -119,6 +120,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     if g.active:
         return ScreenState(Screen.DISARM, sc)
 
+    if ok("revive_close"):
+        return ScreenState(Screen.REVIVE, sc)
     if ok("defeat_rise") and ok("defeat_accept"):
         return ScreenState(Screen.DEFEAT, sc, flames=count_flames(frame))
     # Soin du poison : fenêtre du sort, puis fiche du perso (liste des sorts ou non).

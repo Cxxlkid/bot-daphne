@@ -108,11 +108,14 @@ class Bot:
                  disarm: Callable[[], object], incident: Callable[[str], None],
                  motion_reset: Callable[[float], None], start: float,
                  read_hearts: Callable[[list[int]], dict] | None = None,
-                 flames: Flames | None = None, clock: Callable[[], float] = time.time):
+                 flames: Flames | None = None, clock: Callable[[], float] = time.time,
+                 revive: Callable[[], object] | None = None):
         self.cfg = cfg
         self.act = act
         self.stats = stats
         self.disarm = disarm
+        self.revive = revive              # mini-jeu de résurrection (None : pause à l'écran)
+        self.dead_companion: str | None = None   # compagnon resté mort : pause après le combat
         self.incident = incident
         self.motion_reset = motion_reset
         self.read_hearts = read_hearts
@@ -252,7 +255,7 @@ class Bot:
         self.m.screen = screen
         self.m.screen_since = now
         self.m.clicks_on_screen = {}
-        if screen not in (Screen.BATTLE, Screen.UNKNOWN):
+        if screen not in (Screen.BATTLE, Screen.UNKNOWN, Screen.REVIVE):
             # Le combat est fini (exploration, coffre…) : le prochain sera un
             # nouveau combat, même s'il arrive quelques secondes après.
             self.m.last_battle_seen = -1e9
@@ -271,6 +274,11 @@ class Bot:
                 self.stop(f"{self.stats.runs} tours faits")
         if screen == Screen.DEFEAT:
             self.m.defeat_new = None
+            self.dead_companion = None    # Rise again refait le combat : le compagnon revient
+        if self.dead_companion and screen not in (Screen.BATTLE, Screen.UNKNOWN, Screen.REVIVE,
+                                                  Screen.LOADING, Screen.DEFEAT):
+            reason, self.dead_companion = self.dead_companion, None
+            self.pause(reason, now)
         if screen == Screen.WHO_OPENS:
             self.m.opener_clicked = None
             self.m.doubt_saved = False
@@ -554,6 +562,36 @@ class Bot:
             self.stats.error("piège déclenché (2 ratés)")
         if getattr(res, "needs_pause", False):
             self.pause(f"mini-jeu : {outcome}", now)
+        # Le mini-jeu a pris la main un moment : on repart d'un écran frais.
+        self.m.raw_key = None
+        self.m.screen = None
+
+    def _on_revive(self, now: float, st: ScreenState, idle: float) -> None:
+        """Un compagnon est mort en combat : mini-jeu de résurrection. Le bot
+        n'appuie JAMAIS sur Échap ni sur « ⊗ » ici (le perso resterait mort
+        jusqu'au retour en ville)."""
+        if self.revive is None or self.cfg.revive == "off":
+            self.pause("compagnon mort : résurrection désactivée, à toi de jouer", now)
+            return
+        log.warning("Compagnon mort : mini-jeu de résurrection.")
+        res = self.revive()
+        outcome = getattr(res, "outcome", "?")
+        attempts = getattr(res, "attempts", [])
+        clicks = sum(1 for a in attempts if a.get("result") in ("ok", "ko", "ko?"))
+        log.info("Résurrection : %s (%d clic(s) chronométré(s))", outcome, clicks)
+        self.stats.revive_fails += sum(1 for a in attempts if a.get("result") == "ko")
+        if outcome == "reussi":
+            self.stats.revives += 1
+        elif outcome == "perso_mort":
+            self.stats.error("résurrection ratée : perso principal mort")
+        elif outcome != "observation":
+            self.stats.revives_missed += 1
+            why = {"pv_trop_bas": "PV du perso principal trop bas pour tenter",
+                   "rate": "essais ratés", "ferme": "interface fermée avant la fin",
+                   "delai": "mini-jeu pas lancé"}.get(outcome, outcome)
+            self.stats.error(f"compagnon resté mort ({why})")
+            if self.cfg.revive_pause_if_dead:
+                self.dead_companion = f"compagnon resté mort ({why}) : à toi de voir (retour en ville)"
         # Le mini-jeu a pris la main un moment : on repart d'un écran frais.
         self.m.raw_key = None
         self.m.screen = None

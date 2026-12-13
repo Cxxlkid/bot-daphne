@@ -76,6 +76,11 @@ def build(stats: Stats, flames: Flames | None, now: float | None = None,
     if stats.chests_skipped or stats.runs_without_opener:
         L.append(f"Coffres laissés fermés (pas d'ouvreur assez en forme) : {stats.chests_skipped}"
                  f", tours finis sans ouvrir : {stats.runs_without_opener}")
+    if stats.revives or stats.revives_missed or stats.revive_fails:
+        L.append(f"Compagnons ressuscités : {stats.revives}"
+                 + (f", restés morts : {stats.revives_missed}" if stats.revives_missed else "")
+                 + (f" ({stats.revive_fails} clic(s) raté(s), ≈ 180 PV chacun)"
+                    if stats.revive_fails else ""))
     if stats.poison_cures:
         L.append(f"Poison soigné : {stats.poison_cures} fois (LATUMOFIS)")
     if stats.hearts:

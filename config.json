@@ -32,5 +32,9 @@
   "debug_save_screens": true,
   "disarm_training": true,
   "disarm_bet_after_s": 4.0,
-  "disarm_retry_bet_after_s": 5.0
+  "disarm_retry_bet_after_s": 5.0,
+  "revive": "auto",
+  "revive_min_hp": 0.5,
+  "revive_max_attempts": 2,
+  "revive_pause_if_dead": true
 }

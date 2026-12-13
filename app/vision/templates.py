@@ -120,4 +120,7 @@ T = {
     # Mot « LATUMOFIS » d'un bouton de sort : cherché dans toute la liste
     # (position variable), voir vision/spells.py.
     "latumofis":      Template("latumofis",      Box("center", -240, -158, 112, 22)),
+    # Résurrection d'un compagnon (vue large et gros plan) : bouton rond « ⊗ »
+    # en bas à droite. Le bot ne le clique JAMAIS (le perso resterait mort).
+    "revive_close":   Template("revive_close",   Box("bottom_right", -85, -97, 44, 44)),
 }

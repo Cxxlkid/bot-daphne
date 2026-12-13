@@ -31,6 +31,8 @@ from app.bot import config as config_mod  # noqa: E402
 from app.bot.calibration import Calibration  # noqa: E402
 from app.bot import recap  # noqa: E402
 from app.bot.disarm_runner import run_disarm  # noqa: E402
+from app.bot.revive_learn import ReviveLearner  # noqa: E402
+from app.bot.revive_runner import run_revive  # noqa: E402
 from app.bot.flames import Flames  # noqa: E402
 from app.bot.hotkeys import Hotkeys  # noqa: E402
 from app.bot.machine import Bot  # noqa: E402
@@ -147,12 +149,20 @@ def main() -> None:
         log.info("  %s", calib.summary())
         return res
 
+    learner = ReviveLearner()
+
+    def revive():
+        res = run_revive(cap, mouse, cfg, learner, log_dir / "revive",
+                         observe=observe or cfg.revive == "observe")
+        log.info("  %s", learner.summary())
+        return res
+
     def hearts(slots):
         return read_hearts(last_frame, slots)
 
     now = time.perf_counter()
     bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now, read_hearts=hearts,
-              flames=flames)
+              flames=flames, revive=revive)
     bot.cure_only = args.soin
     recap_path = log_dir / "recap.txt"
 

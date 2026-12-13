@@ -51,6 +51,7 @@ SOURCES = {
     "sheet_skills": S1 / "00097_screen.jpg",
     "spell_list": S1 / "00097_screen.jpg",
     "latumofis": S1 / "00099_screen.jpg",
+    "revive_close": REF / "32_mort_compagnon_vue_large.jpg",
 }
 
 

@@ -57,6 +57,13 @@ class Config:
     disarm_training: bool = True            # varier le moment du clic pour apprendre (§5.3 quater)
     disarm_bet_after_s: float = 4.0         # coffre dur : parier sur la réaction la plus fréquente après X s
     disarm_retry_bet_after_s: float = 5.0   # 2e essai : idem (attendre plus ne sert à rien : vitesse et zone fixes)
+    # Résurrection d'un compagnon mort en combat (voir CONCEPTION « Résurrection ») :
+    # "auto" = le bot joue le mini-jeu, "observe" = il note ce qu'il ferait sans
+    # cliquer, "off" = pause dès l'écran. Jamais Échap ni « ⊗ ».
+    revive: str = "auto"
+    revive_min_hp: float = 0.5              # PV du perso principal (part de la barre) pour tenter
+    revive_max_attempts: int = 2            # ratés au plus (≈ 180 PV chacun)
+    revive_pause_if_dead: bool = True       # compagnon resté mort : pause à la fin du combat
 
     def floor_index(self, run: int) -> int:
         """Numéro du bouton d'étage (0 = premier) pour le tour `run`."""
@@ -96,6 +103,12 @@ class Config:
             errors.append("healer_slots : cases de 1 à 6 uniquement")
         if len(set(self.healer_slots)) != len(self.healer_slots):
             errors.append("healer_slots : une case en double")
+        if self.revive not in ("auto", "observe", "off"):
+            errors.append('revive : "auto", "observe" ou "off"')
+        if not 0 < self.revive_min_hp <= 1:
+            errors.append("revive_min_hp : part de la barre de PV, entre 0 et 1")
+        if not 1 <= self.revive_max_attempts <= 5:
+            errors.append("revive_max_attempts : de 1 à 5")
         if self.when_no_opener not in ("wait", "stop"):
             errors.append('when_no_opener : "wait" ou "stop"')
         return errors

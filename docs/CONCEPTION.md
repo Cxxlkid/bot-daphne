@@ -560,6 +560,21 @@ Rare, mais un monstre peut empoisonner un perso. Seul le poison est à gérer (p
 6. **Réglages** : `cure_poison` (activé), `healer_slots` (liste, dans l'ordre).
 7. **Testé en jeu le 13/12** (`run_bot.py --soin` : soigne puis s'arrête sans bouger) : 1er essai, pause « introuvable » (on descendait d'abord, et pas assez loin) ; 2e essai après correction, kawarimono soigné en 17 s. Pas encore vus en vrai : le passage au healer suivant, un sort grisé faute de MP.
 
+### Résurrection d'un compagnon (demande du 13/12)
+
+Quand un compagnon (pas le perso principal) meurt en combat, le jeu ouvre un mini-jeu de résurrection. C'est rare. Mesures du 13/12 en 2560×1440, sur 4 essais faits à la main par Claude (1 réussi) : `docs/reference-screens/31–34`, enregistrements dans `captures/revive_20261213/` (non versionné).
+
+1. **Repérage** : bouton rond **⊗** en bas à droite (modèle `revive_close`, écran `REVIVE`). Score 0,99 sur les 4 captures, 0,39 au plus sur les 702 autres écrans enregistrés. Le bot ne touche **jamais** à ce bouton ni à Échap : le perso resterait mort jusqu'au retour en ville. L'interface ne reste ouverte qu'un **temps limité** (2 essais perdus le 13/12 pour avoir agi trop tard) : le bot agit dès l'écran reconnu.
+2. **PV du perso principal** (barre en haut de l'écran) : un clic raté lui coûte ≈ 180 PV. Sous `revive_min_hp` (50 % de la barre par défaut, soit ≈ 326 PV sur 652), le bot ne tente rien et attend que l'interface se ferme seule. Lecture juste à 2 % près sur les captures (278/652 et 104/652, même sur l'écran rouge des PV bas).
+3. **Vue large** (sphère bleue autour du corps) : clic sur le corps, ce qui ouvre le gros plan (2 clics au plus).
+4. **Gros plan** : un cercle orange fixe au centre (rayon ≈ 60 px pour un cœur de 60, ≈ 12 px pour un cœur de 32 : plus le compagnon avait peu de cœur, plus c'est dur) et des cercles bleus. S'ils s'éloignent du centre, le mini-jeu attend : un clic au centre le lance (1 seul clic). S'ils se resserrent (≈ 390 px → centre en ≈ 0,25 s, en boucle), il est lancé.
+5. **Chronométrage** (`app/bot/revive_runner.py`, `RingTimer`) : le cercle est suivi par **mouvement** (différence entre deux images), ce qui marche aussi quand l'écran vire au rouge (les couleurs, elles, ne marchent plus). Sa vitesse est mesurée sur les 3–4 dernières images ; le bot clique à l'instant où le cercle atteint le milieu de l'orange, moins la **latence** (capture + jeu). Si l'orange n'est pas mesuré, le bot vise presque le centre (6 px). Rejoué sur les rayons de l'essai réussi : clic au 1er passage, cercle prévu à 22 px.
+6. **Verdict** : l'interface se ferme sans perte de PV : réussi (le compagnon revient avec −20 de cœur). Les PV baissent : raté, les cercles ralentissent, et le bot retente si les PV restent au-dessus du minimum (`revive_max_attempts`, 2 ratés au plus).
+7. **Compagnon resté mort** (PV trop bas, essais ratés, interface fermée) : le combat continue en Auto. Le bot se met en **pause à la fin du combat** (`revive_pause_if_dead`) pour que tu décides : retour en ville ou continuer à 5. Si le perso principal meurt pendant l'essai, c'est une défaite normale : Rise again refait le combat, le compagnon revient, donc pas de pause.
+8. **Apprentissage** (demande du 13/12 : « t'améliorer si le cas est rencontré ») : chaque passage est enregistré dans `logs/revive/<date>/` (images du gros plan, rayons mesurés, clic, résultat). La latence est choisie parmi 20, 30 et 40 ms selon le taux de réussite de chacune (`revive.json`, gardé d'une séance à l'autre, propre au PC) : une latence qui rate laisse la place à une autre. Un raté sur un orange minuscule n'est pas compté (il ne dit rien sur la latence). Les enregistrements servent aussi à rejouer et corriger le suivi hors jeu.
+9. **Réglages** : `revive` (`"auto"` ; `"observe"` = le bot note ce qu'il ferait sans cliquer ; `"off"` = pause dès l'écran), `revive_min_hp`, `revive_max_attempts`, `revive_pause_if_dead`. Récap : « Compagnons ressuscités : N, restés morts : M ».
+10. **Pas encore vu en vrai** avec le code du bot : tout le déroulé. Points incertains : la position du corps dans la vue large (mesurée sur un seul cas), la durée de vie de l'interface, et le fait qu'après un raté les cercles repartent seuls.
+
 ## 10. Questions encore ouvertes
 
 Toutes résolues (12/12) :
@@ -580,6 +595,14 @@ Prochaine collecte : une séance ciblée sur les **coffres durs** (enregistreur 
   - capture de la fenêtre seule (Windows Graphics Capture : marche même si elle est recouverte, pas si elle est réduite) ;
   - clics envoyés à la fenêtre sans bouger la souris (messages Windows : à tester, beaucoup de jeux Unity les ignorent) ;
   - à défaut : jeu dans une session Windows séparée ou une machine virtuelle.
+
+  **Test de faisabilité du 13/12** (jeu recouvert par une autre fenêtre) :
+  - capture de la fenêtre seule (PrintWindow, rendu complet) : **marche**, écran bien reconnu ;
+  - le jeu sans le focus : **continue de s'animer** (il ne se met pas en pause) ;
+  - clic envoyé par message (PostMessage, puis SendMessage après un faux « fenêtre active ») : **ignoré** ; un vrai clic au même endroit ouvre bien la fiche du perso ;
+  - Échap envoyé par message : **ignoré, même jeu au premier plan** ; le vrai Échap marche.
+
+  Conclusion : le jeu ne lit que la vraie souris et le vrai clavier. Les pistes 1 et 2 ne suffisent pas ; seule une session Windows séparée (machine virtuelle, autre PC) permettrait d'utiliser le PC pendant que le bot joue.
 
 - Surveillance des PV : soin automatique ou arrêt du bot sous un seuil critique.
 - Gestion de l'inventaire des persos plein.
