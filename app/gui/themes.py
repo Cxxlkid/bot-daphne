@@ -32,7 +32,8 @@ THEMES: dict[str, dict[str, str]] = {
         "primary_top": "#4a3518", "primary_bot": "#2a1e10", "primary_text": "#f0d39b",
         "primary_border": "#d4ad7a", "banner_bg": "#3a2a14", "banner_border": "#6b4b1f",
         "alert_bg": "#341612", "alert_border": "#7a2e22",
-        "sel": "#3a2c17", "title_font": "Palatino Linotype", "body_font": "Segoe UI",
+        "series1": "#d07f16", "series2": "#5b8fd8",
+        "sel": "#3a2c17", "title_font": "Cinzel", "body_font": "Segoe UI",
     },
     # Glace et nuit : les bleus et argents de l'Alabaster Wolf Den.
     "abysse": {
@@ -46,7 +47,8 @@ THEMES: dict[str, dict[str, str]] = {
         "primary_top": "#23415c", "primary_bot": "#162a3d", "primary_text": "#dcefff",
         "primary_border": "#7fb6e6", "banner_bg": "#1c2a38", "banner_border": "#3d5a75",
         "alert_bg": "#2a1419", "alert_border": "#6e2c38",
-        "sel": "#22384d", "title_font": "Palatino Linotype", "body_font": "Segoe UI",
+        "series1": "#4f9be0", "series2": "#c58a26",
+        "sel": "#22384d", "title_font": "Cinzel", "body_font": "Segoe UI",
     },
     # Moderne et neutre : graphite, un seul accent ambre, sans empattements.
     "graphite": {
@@ -60,11 +62,36 @@ THEMES: dict[str, dict[str, str]] = {
         "primary_top": "#f2a93c", "primary_bot": "#e0901f", "primary_text": "#1b1d21",
         "primary_border": "#f2a93c", "banner_bg": "#3a2f1a", "banner_border": "#6b5323",
         "alert_bg": "#331a1a", "alert_border": "#7a3434",
+        "series1": "#dc8414", "series2": "#4d96e2",
         "sel": "#2f3742", "title_font": "Segoe UI Semibold", "body_font": "Segoe UI",
     },
 }
 DEFAULT = "daphne"
 _current = DEFAULT
+
+# Polices embarquées (licence libre OFL, voir app/gui/fonts/). Si l'une ne se
+# charge pas, les thèmes reprennent la police de secours, présente sous Windows.
+FONTS_DIR = Path(__file__).with_name("fonts")
+EMBEDDED = {"Cinzel": ("Cinzel.ttf", "Palatino Linotype")}
+_fonts_loaded = False
+
+
+def load_fonts() -> None:
+    """Charge les polices embarquées (une fois, une application Qt doit exister)."""
+    global _fonts_loaded
+    if _fonts_loaded:
+        return
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    if QGuiApplication.instance() is None:
+        return
+    _fonts_loaded = True
+    for family, (file, fallback) in EMBEDDED.items():
+        fid = QFontDatabase.addApplicationFont(str(FONTS_DIR / file))
+        if fid < 0 or family not in QFontDatabase.applicationFontFamilies(fid):
+            for pal in THEMES.values():
+                for key in ("title_font", "body_font"):
+                    if pal[key] == family:
+                        pal[key] = fallback
 
 
 def names() -> list[str]:
@@ -76,6 +103,7 @@ def current() -> str:
 
 
 def palette() -> dict[str, str]:
+    load_fonts()
     return THEMES[_current]
 
 
@@ -125,6 +153,7 @@ def _icons(name: str) -> Path:
 def stylesheet(name: str | None = None) -> str:
     """Feuille de style du thème (une application Qt doit déjà exister)."""
     name = name if name in THEMES else _current
+    load_fonts()
     text = TEMPLATE.read_text(encoding="utf-8")
     values = dict(THEMES[name], assets=_icons(name).as_posix())
     for key, value in values.items():

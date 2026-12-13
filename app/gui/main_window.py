@@ -26,16 +26,18 @@ from app.bot.flames import FLAMES_PATH, Flames
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
-from app.gui.dashboard_widgets import AlertBanner, FlameRow, PartyGrid
+from app.gui.dashboard_widgets import AlertBanner, FlameRow, PartyGrid, Sparkline, chest_rates
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
 from app.gui.settings_tab import SettingsTab
+from app.gui.widgets import Vignette
 
 ROOT = Path(__file__).resolve().parents[2]
 THEME = Path(__file__).with_name("theme.qss")
 BANNER = ROOT / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
 POLL_MS = 500
+SAMPLE_S = 30           # historique du rythme : un point toutes les 30 s
 
 RunnerFactory = Callable[[Config, Path, Path], BotRunner]
 
@@ -157,6 +159,8 @@ class MainWindow(QMainWindow):
         self.notifications: list[tuple[str, str]] = []     # (titre, texte), pour les tests
         self.alert_since: float | None = None   # début de l'alerte affichée (time.time)
         self.alert_hidden = ""                  # erreur que l'utilisateur a masquée
+        # Rythme de la session : (heure, coffres cumulés, cœur estimé par case).
+        self.history: list[tuple[float, int, dict[int, int]]] = []
 
         self.setWindowTitle(tr("app_title") + (" — observation" if observe else ""))
         self.setWindowIcon(app_icon())
@@ -190,6 +194,7 @@ class MainWindow(QMainWindow):
             tabs.setTabIcon(i, icons.qicon(name, "muted", on="title"))
         outer.addWidget(tabs)
         self.setCentralWidget(root)
+        self.vignette = Vignette(root)
 
     def _build_dashboard(self) -> QWidget:
         page = QWidget()
@@ -280,7 +285,13 @@ class MainWindow(QMainWindow):
         self.party_label.setObjectName("panelSub")
         self.party_label.setAlignment(Qt.AlignHCenter)
         party_body.addWidget(self.party_label)
-        row.addWidget(party_card, 1)
+        row.addWidget(party_card)
+        pace_card, pace_body = self._panel("chests", tr("pace"))
+        self.chart_chests = Sparkline(tr("chart_chests"))
+        self.chart_hearts = Sparkline(tr("chart_hearts"), y_max=100)
+        pace_body.addWidget(self.chart_chests, 1)
+        pace_body.addWidget(self.chart_hearts, 1)
+        row.addWidget(pace_card, 1)
         lay.addLayout(row)
 
         head = QHBoxLayout()
@@ -389,6 +400,7 @@ class MainWindow(QMainWindow):
         log_path = setup_logging(self.log_dir, console=False)
         self.feed.clear()
         self.events.clear()
+        self.history.clear()
         self.last_seq = 0
         self.prev = None
         self.runner = self.runner_factory(cfg, self.log_dir, log_path)
@@ -452,6 +464,9 @@ class MainWindow(QMainWindow):
         self._show_alert(snap)
         self._show_flames(snap if alive else None)
         self._show_party(snap if alive else None)
+        if snap is not None and alive:
+            self._sample(snap)
+        self._show_pace()
         if snap is not None:
             self._show_stats(snap)
             title = should_notify(self.prev, snap)
@@ -538,6 +553,13 @@ class MainWindow(QMainWindow):
         return None
 
     def _show_alert(self, snap: Snapshot | None) -> None:
+        self._update_alert(snap)
+        # Le bandeau dit déjà l'état et sa raison : pas de doublon dessous.
+        alerting = not self.alert.isHidden()
+        self.state_label.setVisible(not alerting)
+        self.state_detail.setVisible(not alerting)
+
+    def _update_alert(self, snap: Snapshot | None) -> None:
         kind = self.alert_kind(snap)
         if kind is None or (kind == "error" and snap.error == self.alert_hidden):
             self.alert.clear()
@@ -566,6 +588,8 @@ class MainWindow(QMainWindow):
         if snap is not None and snap.error:
             self.alert_hidden = snap.error
         self.alert.clear()
+        self.state_label.show()
+        self.state_detail.show()
 
     def _show_party(self, snap: Snapshot | None) -> None:
         """Groupe en direct (bot en marche) ; sinon les ouvreurs des réglages."""
@@ -575,6 +599,30 @@ class MainWindow(QMainWindow):
         order = " → ".join(str(n) for n in cfg.chest_opener_slots) or "—"
         self.party_label.setText(tr("party_sub", order=order, n=cfg.opener_min_heart)
                                  if cfg.opener_min_heart else tr("party_sub_nocheck", order=order))
+
+    def _sample(self, snap: Snapshot, now: float | None = None) -> None:
+        """Note un point d'historique (toutes les SAMPLE_S, ou dès qu'un coffre
+        de plus est ouvert)."""
+        now = time.time() if now is None else now
+        chests = snap.stats.get("chests", 0) if snap.stats else 0
+        if self.history and now - self.history[-1][0] < SAMPLE_S \
+                and chests == self.history[-1][1]:
+            return
+        hearts = {int(k): v["heart"] for k, v in snap.party.items() if "heart" in v}
+        self.history.append((now, chests, hearts))
+        del self.history[:-3000]
+
+    def _show_pace(self) -> None:
+        """Coffres / h (fenêtre glissante) et cœur des 2 premiers ouvreurs."""
+        cfg = self.cfg or self.settings.saved_cfg
+        rates = chest_rates([(t, c) for t, c, _ in self.history])
+        self.chart_chests.set_data([("", "series1", rates)])
+        series = []
+        for i, slot in enumerate(cfg.chest_opener_slots[:2]):
+            pts = [(t, h[slot]) for t, _, h in self.history if slot in h]
+            series.append((str(slot), f"series{i + 1}", pts))
+        self.chart_hearts.set_data(series, cfg.opener_min_heart or None,
+                                   tr("chart_min", n=cfg.opener_min_heart))
 
     def _show_flames(self, snap: Snapshot | None) -> None:
         """Bot en marche : flammes de son état ; sinon, celles de flammes.json

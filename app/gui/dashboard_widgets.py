@@ -10,8 +10,8 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap,
-                           QRadialGradient)
+from PySide6.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen,
+                           QPixmap, QRadialGradient)
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
@@ -34,7 +34,7 @@ def remaining(s: float) -> str:
 
 
 class FlameRow(QWidget):
-    CELL = QSize(78, 92)
+    CELL = QSize(72, 92)
     FLAME = 40                       # hauteur de la flamme (px)
 
     def __init__(self, parent=None):
@@ -356,3 +356,151 @@ class AlertBanner(QFrame):
             self.resume.emit()
         else:
             self.hide_requested.emit()
+
+
+# ------------------------------------------------------------------ rythme
+RATE_WINDOW_S = 20 * 60      # coffres / h : sur les 20 dernières minutes
+RATE_MIN_S = 5 * 60          # pas de taux avant 5 min de recul
+
+
+def chest_rates(history: list[tuple[float, int]]) -> list[tuple[float, float]]:
+    """Coffres par heure au fil de la session, sur une fenêtre glissante.
+    `history` : (heure, coffres cumulés), dans l'ordre."""
+    out: list[tuple[float, float]] = []
+    j = 0
+    for t, c in history:
+        while history[j][0] < t - RATE_WINDOW_S:
+            j += 1
+        t0, c0 = history[j]
+        if t - t0 >= RATE_MIN_S:
+            out.append((t, (c - c0) * 3600 / (t - t0)))
+    return out
+
+
+class Sparkline(QWidget):
+    """Petite courbe au trait fin (une échelle, jamais deux) : ligne de base,
+    ligne de référence pointillée éventuelle, pastille et valeur au bout de
+    chaque courbe, infobulle au survol (heure et valeurs)."""
+
+    LABEL_W = 46                 # place à droite pour les valeurs en bout de courbe
+    MIN_SPAN_S = 10 * 60
+
+    def __init__(self, title: str, y_max: float | None = None, unit: str = ""):
+        super().__init__()
+        self.title = title
+        self.y_max = y_max       # None : échelle selon les données
+        self.unit = unit
+        self.series: list[tuple[str, str, list[tuple[float, float]]]] = []
+        self.ref: float | None = None
+        self.ref_label = ""
+        self.hover_x: float | None = None
+        self.setMinimumSize(190, 64)
+        self.setMouseTracking(True)
+
+    def set_data(self, series, ref: float | None = None, ref_label: str = "") -> None:
+        """series : [(étiquette, clé de couleur du thème, [(heure, valeur)])]."""
+        self.series = [s for s in series if s[2]]
+        self.ref, self.ref_label = ref, ref_label
+        self.update()
+
+    def _plot(self) -> QRectF:
+        return QRectF(4, 18, max(10, self.width() - 8 - self.LABEL_W), self.height() - 24)
+
+    def _range(self) -> tuple[float, float, float]:
+        ts = [t for _, _, pts in self.series for t, _ in pts]
+        t1 = max(ts)
+        t0 = min(min(ts), t1 - self.MIN_SPAN_S)
+        top = self.y_max or max(1.0, 1.15 * max(v for _, _, pts in self.series for _, v in pts))
+        return t0, t1, top
+
+    def _xy(self, r: QRectF, t: float, v: float, t0: float, t1: float, top: float) -> QPointF:
+        x = r.left() + (t - t0) / max(1.0, t1 - t0) * r.width()
+        y = r.bottom() - min(v, top) / top * r.height()
+        return QPointF(x, y)
+
+    @staticmethod
+    def _fmt(v: float) -> str:
+        return f"{v:.0f}"
+
+    def paintEvent(self, _):  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        small = QFont(themes.palette()["body_font"])
+        small.setPointSizeF(8)
+        p.setFont(small)
+        p.setPen(C("muted"))
+        p.drawText(QRectF(4, 0, self.width(), 16), Qt.AlignLeft | Qt.AlignVCenter, self.title)
+        r = self._plot()
+        p.setPen(QPen(C("line"), 1))
+        p.drawLine(r.bottomLeft(), r.bottomRight())
+        if not self.series:
+            p.setPen(C("help"))
+            p.drawText(r, Qt.AlignCenter, tr("chart_empty"))
+            p.end()
+            return
+        t0, t1, top = self._range()
+        if self.ref is not None and 0 < self.ref < top:
+            y = self._xy(r, t0, self.ref, t0, t1, top).y()
+            p.setPen(QPen(C("help"), 1, Qt.DashLine))
+            p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
+            p.setPen(C("help"))
+            p.drawText(QRectF(r.left() + 2, y - 14, 80, 13), Qt.AlignLeft | Qt.AlignBottom,
+                       self.ref_label)
+        ends = []
+        for label, color, pts in self.series:
+            path = QPainterPath(self._xy(r, *pts[0], t0, t1, top))
+            for t, v in pts[1:]:
+                path.lineTo(self._xy(r, t, v, t0, t1, top))
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(C(color), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.drawPath(path)
+            end = self._xy(r, *pts[-1], t0, t1, top)
+            ends.append((end, label, color, pts[-1][1]))
+        # Valeurs au bout des courbes (texte en couleur de texte, pastille en
+        # couleur de série), écartées si elles se chevauchent.
+        ends.sort(key=lambda e: e[0].y())
+        last_y = -1e9
+        for end, label, color, v in ends:
+            p.setPen(QPen(C("card"), 2))
+            p.setBrush(C(color))
+            p.drawEllipse(end, 4, 4)
+            y = max(end.y(), last_y + 13)
+            last_y = y
+            p.setPen(C("text"))
+            text = (f"{label} {self._fmt(v)}" if label else self._fmt(v)) + self.unit
+            p.drawText(QRectF(r.right() + 8, y - 7, self.LABEL_W, 14),
+                       Qt.AlignLeft | Qt.AlignVCenter, text)
+        if self.hover_x is not None and r.left() <= self.hover_x <= r.right():
+            p.setPen(QPen(C("line_hi"), 1))
+            p.drawLine(QPointF(self.hover_x, r.top()), QPointF(self.hover_x, r.bottom()))
+        p.end()
+
+    def values_at(self, x: float) -> tuple[float, list[tuple[str, float]]] | None:
+        """Heure et valeurs les plus proches de l'abscisse x (pour l'infobulle)."""
+        if not self.series:
+            return None
+        r = self._plot()
+        t0, t1, _ = self._range()
+        t = t0 + (x - r.left()) / max(1.0, r.width()) * (t1 - t0)
+        vals = []
+        for label, _, pts in self.series:
+            tp, v = min(pts, key=lambda pv: abs(pv[0] - t))
+            vals.append((label, v))
+        return t, vals
+
+    def mouseMoveEvent(self, e):  # noqa: N802
+        from PySide6.QtWidgets import QToolTip
+        found = self.values_at(e.position().x())
+        if found is None:
+            return
+        self.hover_x = e.position().x()
+        t, vals = found
+        lines = [time.strftime("%H:%M", time.localtime(t))]
+        lines += [f"{label} : {self._fmt(v)}{self.unit}" if label else f"{self._fmt(v)}{self.unit}"
+                  for label, v in vals]
+        QToolTip.showText(e.globalPosition().toPoint(), "\n".join(lines), self)
+        self.update()
+
+    def leaveEvent(self, _):  # noqa: N802
+        self.hover_x = None
+        self.update()

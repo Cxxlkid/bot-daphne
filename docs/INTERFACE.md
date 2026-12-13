@@ -169,7 +169,7 @@ Sources : les écrans du jeu (`docs/reference-screens/`) et le guide de la commu
 |---|---|---|
 | Fond | guide : brun-noir chaud (#29251e), en-tête #1a1814 ; jeu : bords très sombres | #15130f, panneaux #1d1a15 → #221e18 en dégradé |
 | Texte | guide : parchemin (#e9e7e2 à 82 %) | #e6dfcf, aide #857d6f |
-| Titres | guide : doré #d4ad7a, police à empattements (Zen Old Mincho) ; jeu : empattements fins | doré #d4ad7a, Palatino Linotype (présente sous Windows) |
+| Titres | guide : doré #d4ad7a, police à empattements (Zen Old Mincho) ; jeu : empattements fins | doré #d4ad7a, Cinzel embarquée (V5), Palatino Linotype en secours |
 | Accent | guide : orange #d48011 ; jeu : losanges orange des repères | ambre #e3952b, losanges numérotés |
 | Cadres | jeu : panneaux sombres, filet clair de 1 px, séparateur qui s'estompe sous les titres | filet #3d362b (#8c7651 au survol, doré si choisi), séparateur doré dégradé |
 | Boutons | jeu : boutons sombres à filet (Stats / Skills…) | dégradé sombre, filet ; bouton principal à filet doré |
@@ -189,7 +189,7 @@ Un 4e thème clair (« Parchemin ») a été essayé et écarté le 13/12 : beau
 
 ### Idées pour la suite (à choisir)
 
-1. **Polices du jeu** : embarquer Cinzel (titres gravés, proche de « Alabaster Wolf Den ») et une police à empattements lisible pour le texte (licence libre OFL). Demande un téléchargement : à valider.
+1. **Polices du jeu** (Cinzel faite en V5) : embarquer Cinzel (titres gravés, proche de « Alabaster Wolf Den ») et une police à empattements lisible pour le texte (licence libre OFL). Demande un téléchargement : à valider.
 2. **Groupe sur le tableau de bord** : la grille 3 × 2 en direct, avec le cœur de chaque case (♥ 90), les ouvreurs repérés par leur losange, un perso empoisonné en violet, un compagnon mort grisé.
 3. **Flammes dessinées** : trois vraies flammes (allumée ambre / éteinte grise) avec le compte à rebours de recharge.
 4. **Bandeau d'alerte façon « Trait »** : pause involontaire ou erreur dans un bandeau rouge sombre en haut du tableau de bord, avec la capture en miniature.
@@ -259,3 +259,19 @@ Pour garder de la place aux événements : compteurs **compacts** (icône, chiff
 - Disparaît dès que le bot repart ou qu'on relance.
 
 Captures : `v4_tableau_<thème>.png` (pause « cœur des ouvreurs illisible »).
+
+### V5 : finitions (faites)
+
+Choix de l'utilisateur : graphique, vignettage, polices Cinzel, et pas de doublon pendant une alerte (le son à la pause n'a pas été retenu).
+
+- **Polices Cinzel** : `app/gui/fonts/Cinzel.ttf` (Google Fonts, licence OFL, `OFL-Cinzel.txt` à côté, 125 Ko), chargée au démarrage (`themes.load_fonts()`), pour les titres de **daphne** et **abysse** ; graphite reste sans empattements. Si la police ne se charge pas : Palatino Linotype. **Phase 6** : penser à livrer `app/gui/fonts/` dans l'exe.
+- **Vignettage** : calque transparent aux clics au-dessus de la fenêtre (`widgets.Vignette`), bords légèrement assombris.
+- **Pas de doublon** : pendant le bandeau d'alerte, la ligne « EN PAUSE » et sa raison sont masquées (les boutons restent).
+- **Carte « Rythme »** (à droite du groupe), deux petites courbes, **jamais deux échelles sur un graphique** :
+  - **Coffres / h** sur une fenêtre glissante de 20 min (pas de valeur avant 5 min de recul) ;
+  - **Cœur des ouvreurs** (0–100) des 2 premiers ouvreurs, avec la ligne pointillée du cœur minimal.
+  - Valeur et n° de case au bout de chaque courbe, infobulle au survol (heure, valeurs).
+  - Données : l'interface note l'état du bot toutes les 30 s (ou à chaque coffre) ; rien de plus côté bot. Remis à zéro à chaque démarrage.
+  - Couleurs de courbe `series1` / `series2` par thème, vérifiées avec le validateur de palette (luminosité pour fond sombre, écart pour les daltoniens).
+
+Captures : `v5_tableau_<thème>.png` (en marche), `v5_alerte_<thème>.png` (pause), `v5_reglages_<thème>.png`. Les données des captures sont un **exemple fictif** (45 min simulées), pas une vraie séance.

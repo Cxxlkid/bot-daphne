@@ -7,8 +7,9 @@ Les couleurs et la police des titres viennent du thème choisi
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF,
+                           QRadialGradient)
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton,
                                QVBoxLayout, QWidget)
 
@@ -214,4 +215,43 @@ class Diamond(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         r = self.width() / 2 - 1
         diamond(p, self.width() / 2, self.height() / 2, r, self.color)
+        p.end()
+
+
+class Vignette(QWidget):
+    """Léger assombrissement des bords (comme l'écran de sélection du donjon).
+    Calque posé au-dessus de son parent, transparent aux clics, qui suit sa
+    taille. Purement décoratif."""
+
+    STRENGTH = 110               # opacité aux coins (0-255)
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_NoSystemBackground)
+        self.setFocusPolicy(Qt.NoFocus)
+        parent.installEventFilter(self)
+        self.setGeometry(parent.rect())
+        self.raise_()
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        if obj is self.parent() and event.type() in (QEvent.Resize, QEvent.ChildAdded):
+            self.setGeometry(self.parent().rect())
+            self.raise_()
+        return False
+
+    def paintEvent(self, _):  # noqa: N802
+        p = QPainter(self)
+        w, h = self.width(), self.height()
+        # Dégradé elliptique : on étire un dégradé rond à la forme de la fenêtre.
+        p.translate(w / 2, h / 2)
+        p.scale(w / 2, h / 2)
+        g = QRadialGradient(QPointF(0, 0), 1.42)
+        dark = QColor(C("bg")).darker(160)
+        dark.setAlpha(0)
+        g.setColorAt(0.0, dark)
+        g.setColorAt(0.62, dark)
+        dark.setAlpha(self.STRENGTH)
+        g.setColorAt(1.0, dark)
+        p.fillRect(QRectF(-1, -1, 2, 2), g)
         p.end()

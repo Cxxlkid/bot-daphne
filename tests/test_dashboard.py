@@ -1,7 +1,8 @@
 """Tableau de bord dessiné : les 3 flammes (V2), prêtes ou en recharge, lues
 depuis le bot en marche ou depuis flammes.json quand il est arrêté ; le
 groupe en direct (V3), avec ce que le bot sait de chaque case ; le bandeau
-d'alerte (V4), seulement pour une pause involontaire ou une erreur."""
+d'alerte (V4), seulement pour une pause involontaire ou une erreur ; les
+finitions (V5) : rythme de la session, polices embarquées, vignettage."""
 from __future__ import annotations
 
 import json
@@ -28,7 +29,8 @@ from types import SimpleNamespace  # noqa: E402
 from app.bot.openers import Heart, Openers  # noqa: E402
 from app.bot.runner import party_view  # noqa: E402
 from app.bot.stats import Stats  # noqa: E402
-from app.gui.dashboard_widgets import FlameRow, PartyGrid, remaining  # noqa: E402
+from app.gui.dashboard_widgets import (FlameRow, PartyGrid, Sparkline, chest_rates,  # noqa: E402
+                                       remaining)
 from app.gui.main_window import MainWindow  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
@@ -217,6 +219,68 @@ class TestBandeau(unittest.TestCase):
         self.assertTrue(w.alert.isHidden())
         w._show_alert(Snapshot(state="arret", error="autre"))   # nouvelle erreur : revient
         self.assertFalse(w.alert.isHidden())
+
+
+class TestFinitions(unittest.TestCase):
+    def window(self):
+        w = MainWindow(load_config=Config, save_config=lambda c: None, manage_placement=False,
+                       tray=False, flames_path=None)
+        w.timer.stop()
+        self.addCleanup(w.deleteLater)
+        return w
+
+    def test_coffres_par_heure(self):
+        hist = [(i * 60.0, i) for i in range(41)]          # 1 coffre / min pendant 40 min
+        rates = chest_rates(hist)
+        self.assertEqual(rates[0][0], 300.0)               # rien avant 5 min de recul
+        for _, r in rates:
+            self.assertAlmostEqual(r, 60.0)
+        self.assertEqual(chest_rates([]), [])
+
+    def test_historique(self):
+        w = self.window()
+        snap = Snapshot(state="marche", stats={"chests": 3},
+                        party={5: {"heart": 80}, 6: {}})
+        w._sample(snap, now=1000.0)
+        w._sample(snap, now=1010.0)                        # trop tôt, rien de neuf
+        self.assertEqual(len(w.history), 1)
+        w._sample(Snapshot(state="marche", stats={"chests": 4}), now=1012.0)   # nouveau coffre
+        w._sample(snap, now=1050.0)
+        self.assertEqual(len(w.history), 3)
+        self.assertEqual(w.history[0], (1000.0, 3, {5: 80}))
+        w._show_pace()
+        self.assertEqual([s[0] for s in w.chart_hearts.series], ["5"])
+
+    def test_courbe(self):
+        c = Sparkline("test", y_max=100)
+        c.resize(240, 70)
+        self.assertIsNone(c.values_at(10))
+        c.set_data([("5", "series1", [(0.0, 40.0), (600.0, 90.0)])], 30, "min 30")
+        t, vals = c.values_at(c._plot().right())
+        self.assertAlmostEqual(t, 600.0)
+        self.assertEqual(vals, [("5", 90.0)])
+        self.assertFalse(c.grab().isNull())
+
+    def test_pas_de_doublon_avec_le_bandeau(self):
+        w = self.window()
+        w._show_alert(Snapshot(state="pause", reason="x"))
+        self.assertTrue(w.state_label.isHidden())
+        w._show_alert(Snapshot(state="marche"))
+        self.assertFalse(w.state_label.isHidden())
+
+    def test_police_cinzel_embarquee(self):
+        from PySide6.QtGui import QFontDatabase
+        from app.gui import themes
+        themes.load_fonts()
+        self.assertIn("Cinzel", QFontDatabase.families())
+        self.assertEqual(themes.THEMES["daphne"]["title_font"], "Cinzel")
+        self.assertTrue((themes.FONTS_DIR / "OFL-Cinzel.txt").exists())
+
+    def test_vignettage_ne_bloque_pas_les_clics(self):
+        from PySide6.QtCore import Qt as QtNS
+        w = self.window()
+        self.assertTrue(w.vignette.testAttribute(QtNS.WA_TransparentForMouseEvents))
+        self.assertEqual(w.vignette.geometry(), w.centralWidget().rect())
 
 
 if __name__ == "__main__":
