@@ -13,7 +13,7 @@ from enum import Enum
 import cv2
 import numpy as np
 
-from app.core.layout import DISARM_BAR, Box
+from app.core.layout import DEFEAT_FLAMES, DISARM_BAR, Box
 from app.vision.disarm_gauge import read_gauge
 from app.vision.templates import T, match, roi_at_ref
 
@@ -29,6 +29,7 @@ class Screen(str, Enum):
     DISARM = "desamorcage"
     REWARD = "recompense"
     MAP = "grande_carte"
+    DEFEAT = "defaite"
     UNKNOWN = "inconnu"
 
 
@@ -43,11 +44,14 @@ class ScreenState:
     scores: dict[str, float] = field(default_factory=dict)
     spd_on: bool | None = None
     auto_on: bool | None = None
+    flames: int | None = None        # défaite : flammes allumées
 
     def __str__(self) -> str:
         extra = ""
         if self.screen == Screen.BATTLE:
             extra = f" (Spd {'ON' if self.spd_on else 'off'}, Auto {'ON' if self.auto_on else 'off'})"
+        elif self.screen == Screen.DEFEAT:
+            extra = f" ({self.flames} flamme(s))"
         return f"{self.screen.value}{extra}"
 
 
@@ -58,6 +62,26 @@ def orange_ratio(frame: np.ndarray, box: Box) -> float:
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
     m = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 30) & (hsv[..., 1] > 120) & (hsv[..., 2] > 150)
     return float(m.mean())
+
+
+FLAME_MIN_AREA = 400   # px (référence 1080p) ; une flamme allumée en fait ~1 500
+
+
+def count_flames(frame: np.ndarray) -> int:
+    """Flammes allumées (jaune-vert vif) au-dessus du menu de défaite.
+    On compte des taches plutôt que 3 cases fixes : ça reste juste si le jeu
+    centre autrement les flammes quand il en manque. Une flamme éteinte n'a
+    pas encore été vue : tout ce qui n'est pas jaune-vert vif compte comme
+    éteint (le bot préfère alors s'arrêter, voir machine._on_defeat)."""
+    roi = roi_at_ref(frame, DEFEAT_FLAMES)
+    if not roi.size:
+        return 0
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    m = ((hsv[..., 0] >= 25) & (hsv[..., 0] <= 50) & (hsv[..., 1] > 120)
+         & (hsv[..., 2] > 150)).astype(np.uint8)
+    m = cv2.dilate(m, np.ones((9, 9), np.uint8))       # flamme + boule = une seule tache
+    n, _, stats, _ = cv2.connectedComponentsWithStats(m)
+    return int(sum(1 for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= FLAME_MIN_AREA))
 
 
 def classify(frame: np.ndarray) -> ScreenState:
@@ -84,6 +108,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     if g.active:
         return ScreenState(Screen.DISARM, sc)
 
+    if ok("defeat_rise") and ok("defeat_accept"):
+        return ScreenState(Screen.DEFEAT, sc, flames=count_flames(frame))
     if ok("who_title") or ok("who_close") and s("who_title") > 0.5:
         return ScreenState(Screen.WHO_OPENS, sc)
     if ok("chest_open") and ok("chest_nothing"):

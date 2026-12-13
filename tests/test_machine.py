@@ -13,6 +13,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.bot.config import Config  # noqa: E402
+from app.bot.flames import Flames  # noqa: E402
 from app.bot.machine import CHEST, EXIT, Bot  # noqa: E402
 from app.bot.stats import Stats  # noqa: E402
 from app.core import layout as L  # noqa: E402
@@ -20,6 +21,7 @@ from app.vision.hearts import HeartReading  # noqa: E402
 from app.vision.screens import Screen, ScreenState  # noqa: E402
 
 DT = 0.1
+T0 = 1_800_000_000.0         # heure « réelle » simulée au début (time.time())
 
 
 class FakeActuator:
@@ -41,8 +43,9 @@ class Sim:
     """Fait défiler des écrans simulés, une décision toutes les 0,1 s."""
 
     def __init__(self, cfg: Config | None = None, disarm_outcome="reussi", disarm_clicks=1,
-                 hearts: dict[int, int | None] | None = None):
+                 hearts: dict[int, int | None] | None = None, flames: Flames | None = None):
         self.cfg = cfg or Config()
+        self.flames = flames or Flames(None, self.cfg.flame_recharge_h, self.cfg.flames_before_wait)
         self.act = FakeActuator()
         self.stats = Stats()
         self.incidents: list[str] = []
@@ -55,7 +58,8 @@ class Sim:
         self.uncertain = False
         self.bot = Bot(self.cfg, self.act, self.stats, self._disarm, self.incidents.append,
                        self._motion_reset, 0.0,
-                       read_hearts=None if hearts is None else self._read_hearts)
+                       read_hearts=None if hearts is None else self._read_hearts,
+                       flames=self.flames, clock=lambda: T0 + self.t)
 
     def _read_hearts(self, slots):
         return {s: HeartReading(self.hearts.get(s), self.uncertain, 0.9) for s in slots}
@@ -70,7 +74,8 @@ class Sim:
         pass   # comme le vrai détecteur : un changement d'écran n'est pas un mouvement
 
     def run(self, screen: Screen, seconds: float, moving: bool = False, **flags):
-        st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"))
+        st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"),
+                         flames=flags.get("flames"))
         end = self.t + seconds
         while self.t < end - 1e-9:
             if moving:

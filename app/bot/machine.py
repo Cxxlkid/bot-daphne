@@ -9,10 +9,12 @@ touche donc ni à Windows ni au jeu, et se teste avec des écrans simulés
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
 from app.bot.config import Config
+from app.bot.flames import Flames
 from app.bot.openers import Openers
 from app.bot.stats import Stats
 from app.core import layout as L
@@ -32,10 +34,13 @@ MOVING_IDLE_S = 1.0          # immobile depuis moins que ça = le groupe bouge
 MAX_LOADING_S = 45.0
 MAX_REWARD_S = 30.0
 MAX_UNKNOWN_S = 15.0
+MAX_UNKNOWN_AFTER_BATTLE_S = 60.0   # animation de mort (défaite) avant le menu Rise again
+DEFEAT_SAME_S = 30.0         # menu de défaite revu dans ce délai = même défaite (pas une 2e flamme)
+DEFEAT_SAME_FLAMES_S = 600.0 # idem avec le même nombre de flammes allumées (après une pause, par ex.)
 OPENER_REFUSED_S = 3.0       # « Who will open it? » encore là X s après le clic : ouvreur refusé
 HEART_READ_TIMEOUT_S = 5.0   # cœurs illisibles plus longtemps : pause
-WAIT_LOG_S = 60.0
-MAX_HEART_DROP = 15          # baisse plus forte entre deux coffres = lecture invraisemblable (un piège coûte 6–7)            # attente de fortitude : un point dans le journal par minute
+WAIT_LOG_S = 60.0            # attente (fortitude, flammes) : un point dans le journal par minute
+MAX_HEART_DROP = 15          # baisse plus forte entre deux coffres = lecture invraisemblable (un piège coûte 6–7)
 
 CHEST, EXIT = "COFFRE", "SORTIE"
 
@@ -61,13 +66,15 @@ class Memory:
     battle_clicks: dict[str, int] = field(default_factory=dict)   # Spd / Auto, par combat
     opener_clicked: int | None = None     # ouvreur cliqué sur l'écran « Who will open it? » en cours
     doubt_saved: bool = False             # capture d'un cœur douteux déjà faite pour ce coffre
+    defeat_new: bool | None = None        # menu de défaite en cours : nouvelle défaite ? (None = pas décidé)
 
 
 class Bot:
     def __init__(self, cfg: Config, act: Actuator, stats: Stats,
                  disarm: Callable[[], object], incident: Callable[[str], None],
                  motion_reset: Callable[[float], None], start: float,
-                 read_hearts: Callable[[list[int]], dict] | None = None):
+                 read_hearts: Callable[[list[int]], dict] | None = None,
+                 flames: Flames | None = None, clock: Callable[[], float] = time.time):
         self.cfg = cfg
         self.act = act
         self.stats = stats
@@ -76,6 +83,16 @@ class Bot:
         self.motion_reset = motion_reset
         self.read_hearts = read_hearts
         self.openers = Openers(cfg, stats)
+        # Flammes : heure réelle (time.time), pas perf_counter, car l'historique
+        # est gardé d'une session à l'autre.
+        self.flames = flames if flames is not None else Flames(
+            None, cfg.flame_recharge_h, cfg.flames_before_wait)
+        self.clock = clock
+        self.flame_override = False       # F8 pendant l'attente des flammes : on repart quand même
+        self._last_flame_t = -1e18
+        self._last_defeat_flames: int | None = None
+        self._defeat_ack = False          # F8 après une pause « défaite » : Rise again quand même
+        self.wait_kinds: list[str] = []   # attente en cours : "fortitude", "flammes"
         self.no_opener = False            # plus d'ouvreur : finir le tour sans ouvrir
         self.resume_at: float | None = None   # attente de fortitude : reprise automatique
         self._wait_start: float | None = None
@@ -99,10 +116,19 @@ class Bot:
     def resume(self, now: float) -> None:
         log.info("Reprise.")
         if self.resume_at is not None:
-            waited = max(0.0, now - (self._wait_start or now))
-            self.stats.heart_wait_min += waited / 60
+            waited = max(0.0, now - (self._wait_start or now)) / 60
+            if "fortitude" in self.wait_kinds:
+                self.stats.heart_wait_min += waited
+                self.no_opener = False    # on retente : les cœurs seront relus au prochain coffre
+            if "flammes" in self.wait_kinds:
+                self.stats.flame_wait_min += waited
+                if now < self.resume_at:  # F8 avant la fin de l'attente : choix de l'utilisateur
+                    self.flame_override = True
+                    log.info("Attente des flammes écourtée à la main (F8).")
             self.resume_at = None
-            self.no_opener = False        # on retente : les cœurs seront relus au prochain coffre
+            self.wait_kinds = []
+        elif self.paused and self.paused.startswith("défaite"):
+            self._defeat_ack = True
         elif self.paused and "cœur" in self.paused:
             self.openers.hearts.clear()   # l'utilisateur a vérifié : on repart des cœurs affichés
         self.paused = None
@@ -112,6 +138,7 @@ class Bot:
 
     def stop(self, reason: str) -> None:
         self.stopped = reason
+        self.stats.stop_reason = reason
         log.info("ARRÊT : %s", reason)
 
     # ---------------------------------------------------------------- outils
@@ -148,10 +175,11 @@ class Bot:
             if now < self.resume_at:
                 if now - self._last_wait_log >= WAIT_LOG_S:
                     self._last_wait_log = now
-                    log.info("  attente de fortitude : %s, reprise dans ~%.0f min",
-                             self.openers.describe(now), (self.resume_at - now) / 60)
+                    log.info("  attente (%s) : %s, reprise dans ~%.0f min",
+                             " + ".join(self.wait_kinds), self._wait_details(now),
+                             (self.resume_at - now) / 60)
                 return
-            log.info("Fortitude remontée (%s).", self.openers.describe(now))
+            log.info("Fin de l'attente (%s).", self._wait_details(now))
             self.resume(now)
         if self.cfg.stop_after_minutes and now - self.start > self.cfg.stop_after_minutes * 60:
             self.stop(f"durée atteinte ({self.cfg.stop_after_minutes:g} min)")
@@ -192,6 +220,8 @@ class Bot:
             log.info("=== Tour %d terminé. %s", self.stats.runs, self.stats.summary())
             if self.cfg.stop_after_runs and self.stats.runs >= self.cfg.stop_after_runs:
                 self.stop(f"{self.stats.runs} tours faits")
+        if screen == Screen.DEFEAT:
+            self.m.defeat_new = None
         if screen == Screen.WHO_OPENS:
             self.m.opener_clicked = None
             self.m.doubt_saved = False
@@ -203,8 +233,7 @@ class Bot:
             self.pause(f"chargement de plus de {MAX_LOADING_S:.0f} s", now)
 
     def _on_dungeon_select(self, now: float, st: ScreenState, idle: float) -> None:
-        if self.no_opener:
-            self._wait_for_hearts(now)
+        if self._wait_before_run(now):
             return
         if self._since_click("étage", now) < FLOOR_RETRY_S:
             return
@@ -260,6 +289,8 @@ class Bot:
 
     def _on_chest_prompt(self, now: float, st: ScreenState, idle: float) -> None:
         if self.no_opener:
+            if not self.m.clicks_on_screen.get("Do nothing"):
+                self.stats.chests_skipped += 1
             self._try_click("Do nothing", L.CHEST_NOTHING, now)
         else:
             self._try_click("Open", L.CHEST_OPEN, now)
@@ -347,17 +378,92 @@ class Bot:
             self.incident("coeur invraisemblable")
         return bad
 
-    def _wait_for_hearts(self, now: float) -> None:
-        """Sélection d'étage après un tour sans ouvreur."""
-        if self.cfg.when_no_opener == "stop":
-            self.stop(f"plus d'ouvreur disponible ({self.openers.describe(now)})")
-            return
-        eta = self.openers.resume_eta(now)
+    def _wait_before_run(self, now: float) -> bool:
+        """Sélection d'étage : faut-il attendre avant de relancer un tour ?
+        (plus d'ouvreur → fortitude ; trop de flammes en recharge → flammes).
+        Si oui, met le bot en attente (reprise automatique) et renvoie True."""
+        waits: dict[str, float] = {}
+        if self.no_opener:
+            if self.cfg.when_no_opener == "stop":
+                self.stop(f"plus d'ouvreur disponible ({self.openers.describe(now)})")
+                return True
+            waits["fortitude"] = self.openers.resume_eta(now)
+        if not self.flame_override:
+            fl = self.flames.wait_s(self.clock())
+            if fl > 0:
+                waits["flammes"] = fl
+        if not waits:
+            return False
+        eta = max(waits.values())
+        self.wait_kinds = list(waits)
         self.resume_at = now + eta
         self._wait_start = now
         self._last_wait_log = now
-        self.pause(f"attente de fortitude ({self.openers.describe(now)}), "
+        self.pause(f"attente ({' + '.join(waits)} : {self._wait_details(now)}), "
                    f"reprise auto dans ~{eta / 60:.0f} min ou F8", now, capture=False)
+        return True
+
+    def _wait_details(self, now: float) -> str:
+        parts = []
+        if "fortitude" in self.wait_kinds:
+            parts.append(self.openers.describe(now))
+        if "flammes" in self.wait_kinds:
+            t = self.clock()
+            back = ", ".join(time.strftime("%H:%M", time.localtime(b))
+                             for b in self.flames.recharge_times(t))
+            parts.append(f"{len(self.flames.recharging(t))} flamme(s) en recharge, retour vers {back}")
+        return " ; ".join(parts)
+
+    def _on_defeat(self, now: float, st: ScreenState, idle: float) -> None:
+        """Défaite : « Rise again » refait le combat perdu, contre une flamme.
+        Le bot ne clique JAMAIS « Accept death »."""
+        t = self.clock()
+        if self.m.defeat_new is None:            # 1re décision sur ce menu
+            ack, self._defeat_ack = self._defeat_ack, False
+            # Menu revu après notre clic (transition, clic pas pris, pause
+            # puis F8) : même défaite. Une vraie nouvelle défaite montre une
+            # flamme de moins ; si on ne sait pas compter, on se fie au délai.
+            since = t - self._last_flame_t
+            if st.flames is not None and self._last_defeat_flames is not None:
+                same = since < DEFEAT_SAME_FLAMES_S and st.flames >= self._last_defeat_flames
+            else:
+                same = since < DEFEAT_SAME_S
+            self.m.defeat_new = not same
+            if ack:
+                self.m.defeat_new = True
+                log.info("Rise again autorisé à la main (F8).")
+            elif same:
+                log.info("Menu de défaite revu juste après Rise again : nouveau clic (même défaite).")
+            else:
+                self.stats.defeats += 1
+                n = len(self.flames.recharging(t))
+                log.warning("DÉFAITE : menu Rise again (%s flamme(s) allumée(s), %d en recharge "
+                            "d'après l'historique).", st.flames, n)
+                self.incident("defaite")
+                if self.flames.limit_reached(t):
+                    self.pause(f"défaite alors que {n} flamme(s) sont déjà en recharge : dernière "
+                               f"flamme gardée (F8 = Rise again quand même)", now, capture=False)
+                    return
+                if st.flames is not None and st.flames <= 1:
+                    self.pause(f"défaite avec {st.flames} flamme allumée : le bot ne l'utilise pas "
+                               f"(F8 = Rise again quand même)", now, capture=False)
+                    return
+        before = self.m.clicks_on_screen.get("Rise again", 0)
+        self._try_click("Rise again", L.DEFEAT_RISE, now)
+        if self.m.defeat_new and before == 0 and self.m.clicks_on_screen.get("Rise again", 0) == 1:
+            self._note_flame(t, st.flames)
+
+    def _note_flame(self, t: float, shown: int | None) -> None:
+        self._last_flame_t = t
+        self._last_defeat_flames = shown
+        self.flames.use(t)
+        self.flame_override = False
+        self.stats.flames_used.append(time.strftime("%H:%M", time.localtime(t)))
+        n = len(self.flames.recharging(t))
+        self.stats.error(f"défaite : flamme utilisée (Rise again), {n} en recharge")
+        if self.flames.limit_reached(t):
+            log.warning("%d flammes en recharge : le bot finit ce tour puis attend "
+                        "à la sélection d'étage (%s).", n, self._flame_back(t))
 
     def _on_disarm(self, now: float, st: ScreenState, idle: float) -> None:
         res = self.disarm()
@@ -401,6 +507,14 @@ class Bot:
         self.m.last_click["Échap"] = now
         self.m.clicks_on_screen["Échap"] = self.m.clicks_on_screen.get("Échap", 0) + 1
 
+    def _flame_back(self, t: float) -> str:
+        w = self.flames.wait_s(t)
+        return "reprise vers " + time.strftime("%H:%M", time.localtime(t + w)) if w else "pas d'attente"
+
     def _on_unknown(self, now: float, st: ScreenState, idle: float) -> None:
-        if now - self.m.screen_since > MAX_UNKNOWN_S:
-            self.pause(f"écran inconnu depuis plus de {MAX_UNKNOWN_S:.0f} s", now)
+        # Juste après un combat, l'écran peut rester « inconnu » longtemps :
+        # animation de mort avant le menu Rise again.
+        after_battle = self.m.screen_since - self.m.last_battle_seen < 2.0
+        limit = MAX_UNKNOWN_AFTER_BATTLE_S if after_battle else MAX_UNKNOWN_S
+        if now - self.m.screen_since > limit:
+            self.pause(f"écran inconnu depuis plus de {limit:.0f} s", now)

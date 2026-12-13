@@ -4,5 +4,7 @@ __pycache__/
 captures/
 logs/
 calibration.json
+flammes.json
+flammes.tmp
 build/
 dist/

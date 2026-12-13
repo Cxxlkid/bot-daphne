@@ -12,6 +12,8 @@
   "opener_resume_heart": 50,
   "when_no_opener": "wait",
   "opener_refused_cooldown_min": 60.0,
+  "flame_recharge_h": 3.0,
+  "flames_before_wait": 2,
   "reward_click_interval_s": 0.5,
   "idle_detect_s": 3.0,
   "max_battle_duration_s": 300.0,

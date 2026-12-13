@@ -200,7 +200,7 @@ Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteur
 | `UNKNOWN` pendant > 10 s | capture d'écran sauvegardée dans `logs/`, **pause du bot**, notification |
 | Fenêtre du jeu perdue / minimisée | pause, attente de son retour |
 | Délai d'un état dépassé | nouvel essai limité, puis pause |
-| Personnage KO / équipe en danger | *stratégie à décider avec toi (voir questions)* |
+| Défaite (équipe vaincue) | « Rise again » contre une flamme, avec des limites de sécurité, voir §9 « Défaite » |
 | Toucher la souris pendant que le bot tourne | **pause automatique** (le bot détecte que le curseur a bougé sans lui) |
 | Grande carte ouverte par erreur | un clic sur la **minimap** elle-même (juste au-dessus des 4 icônes) ouvre la carte plein écran. Le bot la reconnaît (titre de l'étage + « Close ») et la ferme (« Close » ou Échap), puis reprend |
 | F9 | arrêt immédiat |
@@ -362,11 +362,28 @@ Sur ton équipe actuelle, le meilleur ouvreur serait **NoalshaDesu (emplacement 
 ### 6.3 Profils de donjon
 Un profil = nom du donjon, liste des étages et leur ordre sur l'écran de sélection, délais spécifiques. Ajouter un autre lieu de farm = ajouter un fichier de profil (et éventuellement un modèle du bouton d'étage), sans toucher au code.
 
+**Aujourd'hui (13/12)** : le bot farme le donjon dont l'écran « Dungeon Select » est affiché au lancement. Il ne passe jamais par la carte du monde : en sortant de l'étage, le jeu le ramène sur ce même écran. Testé sur Alabaster Wolf Den. L'étage se règle dans `config.json` (`floors`, `floor_rotation`), mais seules **2 positions de bouton** sont mesurées (1er et 2e bouton de la liste).
+
+**Prévu dans l'interface (demande du 13/12)** :
+- phase 5 : choix de l'étage dans une liste (B1F, B2F…) et case « alterner les étages » ;
+- phase 6, assistant de calibrage en 3 niveaux :
+  1. **vérification** : l'utilisateur va sur chaque écran et l'outil affiche reconnu / pas reconnu (1re installation sur un PC) ;
+  2. **apprendre un bouton d'étage** : « clique sur le bouton de l'étage à farmer ». L'outil note la position et l'enregistre dans le profil du donjon. N'importe quel étage de n'importe quel donjon devient possible, sans mesure de notre part. C'est le niveau le plus utile ;
+  3. **refaire un modèle d'écran** après une mise à jour du jeu : plus tard, car un mauvais découpage peut faire confondre deux écrans.
+- Le mini-jeu ne se calibre pas à la main : le bot l'apprend en jouant (`calibration.json`).
+
 ### 6.4 Clic ou clavier
 La carte plein écran affiche des raccourcis (« Move to Treasure Chest : E », « Move to Exit : Shift », carte : G). Le bot utilisera **les clics sur les icônes** par défaut, et le **clavier (codes de scan) en secours**. Avantage du clavier : aucune coordonnée à calculer. À vérifier : ces raccourcis marchent-ils aussi sans ouvrir la carte ?
 
 ### 6.5 Statistiques affichées
 Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / ratés, combats, durée, tours par heure, dernières erreurs. Journal texte + captures des incidents dans `logs/`.
+
+**Récap pour l'utilisateur** (fait le 13/12, `app/bot/recap.py`) : `logs/recap.txt`, en français clair, pour celui qui revient devant le PC. Réécrit chaque minute (reste à jour même si le bot plante) et à l'arrêt, avec une copie datée `logs/recap_AAAAMMJJ_HHMM.txt` ; affiché aussi dans la console à l'arrêt. L'interface (phase 5) montrera le même texte. Contenu, dans l'ordre :
+- début, fin, durée, état (en cours / arrêté, et pourquoi) ;
+- **flammes utilisées** (en premier, bien visible), heure de chaque flamme, flammes en recharge et heure de retour, défaites ;
+- tours (et par heure), combats (dont refaits après défaite), coffres : réussis du 1er coup, au 2e essai, ratés (piège), taux de réussite, coffres laissés fermés faute d'ouvreur ;
+- cœur des ouvreurs, temps d'attente (fortitude, flammes) ;
+- **tous** les problèmes (pauses, anomalies) avec l'heure, pour retrouver la capture dans `logs/incidents/`.
 
 ---
 
@@ -405,8 +422,9 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
   - module mini-jeu de production (`app/bot/disarm_runner.py`) : 2 essais, pari sur les coffres durs, entraînement sur le décalage du clic (`calibration.json`) ;
   - 16 tests sur écrans simulés (`tests/test_machine.py`) ;
   - étapes C et D faites le 12/12 : observation en jeu, puis un 1er tour réel sur B1F (4 coffres, 3 mini-jeux sur 3 réussis du 1er coup, aucune pause) ;
-  - étape E codée : cœur des ouvreurs, refus d'un ouvreur, fin de tour et attente de fortitude ; 32 tests ;
-  - reste à faire : l'étape E en jeu, puis F (1 h de boucle).
+  - étape E codée : cœur des ouvreurs, refus d'un ouvreur, fin de tour et attente de fortitude ; 32 tests ; validée en jeu ;
+  - 13/12 : **défaite** (Rise again, flammes, §9 « Défaite ») et **récap utilisateur** (§6.5) ; 55 tests ;
+  - reste à faire : F (1 h de boucle, `stop_after_minutes: 60`).
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.
@@ -498,6 +516,22 @@ Un perso qui rate trop d'ouvertures peut recevoir un malus qui l'empêche d'ouvr
 5. **Mesure** : le cœur avant et après chaque coffre est noté (`stats.json` → `heart_changes`), avec le résultat du mini-jeu. D'après l'utilisateur, un piège coûte 6–7 points ; vu 3 fois sur les enregistrements.
 
 Les statistiques afficheront le cœur de chaque ouvreur et les ouvertures ratées par perso.
+
+### Défaite (demande du 13/12)
+
+Rare, mais possible : un monstre peut prendre l'équipe en embuscade et tuer le perso principal d'un coup. Le jeu montre alors une animation de mort (« X has died. », « O spirit that defies death. Rise again. »), puis un menu **« Rise again » / « Accept death »** avec les flammes disponibles au-dessus (3 quand tout est rechargé). « Rise again » renvoie juste avant le combat perdu, contre une flamme, et le combat refait se passe sans embuscade. **Une flamme se recharge en 3 h.** Captures : `docs/reference-screens/21` à `24`.
+
+1. **Reconnaissance** : écran `DEFEAT` = les deux boutons « Rise again » **et** « Accept death » présents (modèles `defeat_rise` et `defeat_accept`, scores 0,97–1,0 sur le menu, 0,38 au plus sur les 605 autres captures). Les flammes allumées sont comptées comme taches jaune-vert vif au-dessus du menu.
+2. **Animation de mort** : écran inconnu ; juste après un combat, le bot attend jusqu'à 60 s (au lieu de 15) avant de se mettre en pause.
+3. **Le bot ne clique jamais « Accept death »** : ce bouton n'a même pas de position dans le code. La flamme verte « + » en bas à droite n'est jamais cliquée non plus.
+4. **Réaction** : capture dans `logs/incidents/`, clic « Rise again », flamme notée avec son heure dans `flammes.json` (gardé d'une session à l'autre : relancer le bot pendant la recharge ne remet pas le compteur à zéro).
+5. **Sécurité des flammes** (règle de l'utilisateur) :
+   - 1re défaite : Rise again, on continue normalement ;
+   - **2e défaite** alors que la 1re flamme est encore en recharge : Rise again, puis le bot **finit le tour en cours** et **attend à la sélection d'étage jusqu'à 3 h après la 1re flamme** (reprise automatique, ou F8). Si l'attente de fortitude tombe en même temps, il attend la plus longue des deux ;
+   - **3e défaite** avec 2 flammes en recharge : **pause sans cliquer**, la dernière flamme est gardée. F8 = Rise again quand même (choix de l'utilisateur) ;
+   - menu avec **1 seule flamme allumée** (flammes utilisées hors du bot) : même pause ;
+   - réglages : `flame_recharge_h` (3), `flames_before_wait` (2 ; 1 possible, jamais 3).
+6. **Pas encore vu en vrai** : l'aspect d'une flamme éteinte (tout ce qui n'est pas jaune-vert vif compte comme éteint, ce qui va dans le sens de la prudence) et le mode de recharge exact (une flamme à la fois ou chacune son compteur : la règle « 3 h après la 1re » marche dans les deux cas). Chaque défaite enregistre une capture pour vérifier.
 
 ## 10. Questions encore ouvertes
 

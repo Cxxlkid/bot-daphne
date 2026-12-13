@@ -23,12 +23,21 @@ class Stats:
     hearts: dict[str, int] = field(default_factory=dict)       # dernier cœur lu, par case
     heart_changes: list[dict] = field(default_factory=list)    # cœur avant/après chaque coffre
     runs_without_opener: int = 0    # tours finis sans ouvrir (cœur trop bas)
+    chests_skipped: int = 0         # coffres laissés fermés (« Do nothing », pas d'ouvreur)
     heart_wait_min: float = 0.0     # minutes passées à attendre que le cœur remonte
-    last_errors: list[str] = field(default_factory=list)
+    defeats: int = 0
+    flames_used: list[str] = field(default_factory=list)       # heure de chaque Rise again
+    flame_wait_min: float = 0.0     # minutes passées à attendre le retour d'une flamme
+    stop_reason: str = ""
+    last_errors: list[str] = field(default_factory=list)       # 10 derniers (console)
+    problems: list[str] = field(default_factory=list)          # tous (récap utilisateur)
 
     def error(self, msg: str) -> None:
-        self.last_errors.append(f"{time.strftime('%H:%M:%S')} {msg}")
+        line = f"{time.strftime('%H:%M:%S')} {msg}"
+        self.last_errors.append(line)
         del self.last_errors[:-10]
+        self.problems.append(line)
+        del self.problems[:-500]
 
     def summary(self) -> str:
         h = max(1e-6, (time.time() - self.started) / 3600)
@@ -37,6 +46,8 @@ class Stats:
                 f"({self.runs / h:.1f}/h), {self.battles} combats, {self.chests} coffres, "
                 f"mini-jeux {self.disarm_ok_first} du 1er coup / {self.disarm_ok_second} au 2e / "
                 f"{self.disarm_traps} pièges sur {disarms} ({self.disarm_bets} paris)"
+                + (f", {self.defeats} défaite(s), {len(self.flames_used)} flamme(s)"
+                   if self.defeats or self.flames_used else "")
                 + (", cœurs " + " ".join(f"{k}={v}" for k, v in sorted(self.hearts.items()))
                    if self.hearts else ""))
 

@@ -86,6 +86,13 @@ FLOOR_BUTTONS = [
     Box("center", 39, 36, 200, 40),     # 2e bouton (B2F)
 ]
 
+# Défaite : bouton « Rise again » (mesuré sur docs/reference-screens/23).
+# « Accept death » (juste en dessous) n'a volontairement AUCUNE position ici :
+# le bot ne doit jamais le cliquer. La flamme verte « + » en bas à droite non plus.
+DEFEAT_RISE = Box("center", -120, -46, 240, 34)
+# Bande des flammes au-dessus du menu (3 flammes jaune-vert quand tout est rechargé).
+DEFEAT_FLAMES = Box("top_center", -200, 15, 400, 90)
+
 # Combat : boutons Spd et Auto (mêmes zones que la lecture de leur couleur).
 BATTLE_SPD = Box("center", -295, 155, 40, 48)
 BATTLE_AUTO = Box("center", 250, 155, 44, 48)

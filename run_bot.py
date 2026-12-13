@@ -5,8 +5,9 @@ Usage :
     .venv\\Scripts\\python run_bot.py --observation   (aucun clic : le bot dit ce qu'il ferait)
 
 Touches : F8 = pause / reprise, F9 = arrêt (aussi Ctrl+C dans la console).
-Réglages : config.json. Journal : logs/. Ce que le bot apprend du mini-jeu :
-calibration.json.
+Réglages : config.json. Journal : logs/. Récap pour l'utilisateur :
+logs/recap.txt. Ce que le bot apprend du mini-jeu : calibration.json.
+Flammes utilisées (Rise again) : flammes.json.
 """
 from __future__ import annotations
 
@@ -27,7 +28,9 @@ except AttributeError:
 
 from app.bot import config as config_mod  # noqa: E402
 from app.bot.calibration import Calibration  # noqa: E402
+from app.bot import recap  # noqa: E402
 from app.bot.disarm_runner import run_disarm  # noqa: E402
+from app.bot.flames import Flames  # noqa: E402
 from app.bot.hotkeys import Hotkeys  # noqa: E402
 from app.bot.machine import Bot  # noqa: E402
 from app.bot.motion import MotionDetector  # noqa: E402
@@ -105,6 +108,7 @@ def main() -> None:
     if args.tours is not None:
         cfg.stop_after_runs = args.tours
     calib = Calibration()
+    flames = Flames(recharge_h=cfg.flame_recharge_h, before_wait=cfg.flames_before_wait)
     stats = Stats()
     cap = GameCapture(cfg.game_window_title)
     mouse = Mouse(cap.window)
@@ -132,7 +136,9 @@ def main() -> None:
         return read_hearts(last_frame, slots)
 
     now = time.perf_counter()
-    bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now, read_hearts=hearts)
+    bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now, read_hearts=hearts,
+              flames=flames)
+    recap_path = log_dir / "recap.txt"
 
     w, h = cap.size
     log.info("Bot lancé%s. Jeu %d×%d. Journal : %s", " en OBSERVATION (aucun clic)" if observe else "",
@@ -144,6 +150,12 @@ def main() -> None:
              if cfg.opener_min_heart else "contrôle désactivé",
              "attente" if cfg.when_no_opener == "wait" else "arrêt")
     log.info("Mini-jeu : %s", calib.summary())
+    in_recharge = flames.recharge_times(time.time())
+    log.info("Flammes : %s ; attente après %d flamme(s) en recharge (%g h chacune).",
+             f"{len(in_recharge)} en recharge, retour vers "
+             + ", ".join(time.strftime("%H:%M", time.localtime(b)) for b in in_recharge)
+             if in_recharge else "aucune en recharge",
+             cfg.flames_before_wait, cfg.flame_recharge_h)
     if cfg.stop_after_runs:
         log.info("Arrêt prévu après %d tour(s).", cfg.stop_after_runs)
     if not observe:
@@ -213,6 +225,7 @@ def main() -> None:
                          motion.take_max_diff(), motion.threshold,
                          f" | EN PAUSE : {bot.paused}" if bot.paused else "")
                 stats.save(log_dir / "stats.json")
+                recap.write(recap_path, stats, flames)
 
             spent = time.perf_counter() - t_loop
             if spent < LOOP_S:
@@ -226,6 +239,10 @@ def main() -> None:
         stats.save(log_dir / "stats.json")
         log.info("Fin. %s", stats.summary())
         log.info("Mini-jeu : %s", calib.summary())
+        if not stats.stop_reason:
+            stats.stop_reason = "erreur du programme (voir le journal)"
+        text = recap.write(recap_path, stats, flames, finished=True)
+        log.info("Récap (logs/recap.txt) :\n%s", text)
 
 
 if __name__ == "__main__":
