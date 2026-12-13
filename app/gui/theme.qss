@@ -117,3 +117,12 @@ QScrollBar::handle:vertical:hover { background: @line_hi@; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QMessageBox { background: @panel@; }
+
+/* Bandeau d'alerte (pause involontaire, erreur) : rouge sombre, comme « Trait » */
+QFrame#alert { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @alert_bg@, stop:1 @panel@);
+  border: 1px solid @alert_border@; border-left: 3px solid @error@; border-radius: 6px; }
+QLabel#alertIcon { background: transparent; }
+QLabel#alertTitle { font-family: "@title_font@"; font-size: 13pt; font-weight: 700; color: @error@; background: transparent; }
+QLabel#alertReason { color: @text@; font-size: 10pt; background: transparent; }
+QLabel#alertWhen { color: @muted@; font-size: 8.5pt; background: transparent; }
+QLabel#alertThumb { background: @list_bg@; border: 1px solid @alert_border@; border-radius: 4px; color: @help@; font-size: 8.5pt; }

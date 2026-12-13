@@ -26,7 +26,7 @@ from app.bot.flames import FLAMES_PATH, Flames
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
-from app.gui.dashboard_widgets import FlameRow, PartyGrid
+from app.gui.dashboard_widgets import AlertBanner, FlameRow, PartyGrid
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
@@ -155,6 +155,8 @@ class MainWindow(QMainWindow):
         self.minimize_while_running = False
         self.closing = False
         self.notifications: list[tuple[str, str]] = []     # (titre, texte), pour les tests
+        self.alert_since: float | None = None   # début de l'alerte affichée (time.time)
+        self.alert_hidden = ""                  # erreur que l'utilisateur a masquée
 
         self.setWindowTitle(tr("app_title") + (" — observation" if observe else ""))
         self.setWindowIcon(app_icon())
@@ -217,6 +219,12 @@ class MainWindow(QMainWindow):
             badge.setObjectName("badge")
             top.addWidget(badge)
         lay.addLayout(top)
+
+        self.alert = AlertBanner()
+        self.alert.resume.connect(self.toggle_pause)
+        self.alert.hide_requested.connect(self._hide_alert)
+        self.alert.open_capture.connect(lambda path: os.startfile(path))  # noqa: S606
+        lay.addWidget(self.alert)
 
         status = QHBoxLayout()
         left = QVBoxLayout()
@@ -441,6 +449,7 @@ class MainWindow(QMainWindow):
         if snap is not None and not alive and snap.state != "arret":
             snap.state = "arret"
         self._show_state(snap, alive)
+        self._show_alert(snap)
         self._show_flames(snap if alive else None)
         self._show_party(snap if alive else None)
         if snap is not None:
@@ -515,6 +524,48 @@ class MainWindow(QMainWindow):
         c["stat_poison"].set(s["poison_cures"])
         c["stat_defeats"].set(s["defeats"])
 
+
+    @staticmethod
+    def alert_kind(snap: Snapshot | None) -> str | None:
+        """« pause » (décidée par le bot seul), « error » (arrêt sur erreur)
+        ou None : mêmes cas que la notification Windows."""
+        if snap is None:
+            return None
+        if snap.state == "pause" and not snap.manual:
+            return "pause"
+        if snap.state == "arret" and snap.error:
+            return "error"
+        return None
+
+    def _show_alert(self, snap: Snapshot | None) -> None:
+        kind = self.alert_kind(snap)
+        if kind is None or (kind == "error" and snap.error == self.alert_hidden):
+            self.alert.clear()
+            if kind is None:
+                self.alert_since = None
+            return
+        if self.alert.kind != kind or self.alert_since is None:
+            self.alert_since = time.time()
+        keys = self.cfg.hotkeys if self.cfg else self.settings.saved_cfg.hotkeys
+        self.alert.show_alert(kind, snap.error or snap.reason, self.alert_since,
+                              keys["start_pause"])
+        if not self.alert.capture:
+            # Capture prise par le bot au moment de la pause (rattachée à
+            # l'événement dans le fil des événements).
+            for e in reversed(self.feed.since(0)):
+                if e.t < self.alert_since - 15:
+                    break
+                if e.capture:
+                    path = self.log_dir / "incidents" / e.capture
+                    if path.exists():
+                        self.alert.set_capture(str(path))
+                    break
+
+    def _hide_alert(self) -> None:
+        snap = self.prev
+        if snap is not None and snap.error:
+            self.alert_hidden = snap.error
+        self.alert.clear()
 
     def _show_party(self, snap: Snapshot | None) -> None:
         """Groupe en direct (bot en marche) ; sinon les ouvreurs des réglages."""

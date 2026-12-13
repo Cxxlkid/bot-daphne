@@ -1,4 +1,4 @@
-"""Composants dessinés du tableau de bord (V2 et suivantes de INTERFACE §11).
+"""Composants du tableau de bord (V2 et suivantes de INTERFACE §11).
 
 `FlameRow` : les 3 flammes de résurrection. Une flamme prête est pleine
 (ambre, cœur clair, halo fixe). Une flamme en recharge est un contour gris
@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QRadialGradient
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap,
+                           QRadialGradient)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                               QVBoxLayout, QWidget)
 
 from app.gui import icons, themes
 from app.gui.i18n import tr
@@ -251,3 +253,106 @@ class PartyGrid(QWidget):
                 p.setPen(C(cap[1]))
                 p.drawText(r.adjusted(4, 0, -4, -4), Qt.AlignHCenter | Qt.AlignBottom, cap[0])
         p.end()
+
+
+class AlertBanner(QFrame):
+    """Bandeau rouge sombre en haut du tableau de bord (comme les bandeaux
+    « Trait » du jeu), seulement pour une pause que le bot a décidée seul
+    ou un arrêt sur erreur : raison, heure, capture en miniature (clic pour
+    l'ouvrir), bouton Reprendre (pause) ou Masquer (erreur)."""
+
+    resume = Signal()
+    hide_requested = Signal()
+    open_capture = Signal(str)
+    THUMB = QSize(168, 95)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("alert")
+        self.kind: str | None = None          # "pause" ou "error"
+        self.capture = ""
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 10, 14, 10)
+        row.setSpacing(14)
+        self.icon = QLabel()
+        self.icon.setObjectName("alertIcon")
+        self.icon.setPixmap(icons.pixmap("warning", "error", 30))
+        self.icon.setAlignment(Qt.AlignTop)
+        row.addWidget(self.icon)
+        text = QVBoxLayout()
+        text.setSpacing(3)
+        self.title = QLabel()
+        self.title.setObjectName("alertTitle")
+        self.reason = QLabel()
+        self.reason.setObjectName("alertReason")
+        self.reason.setWordWrap(True)
+        self.when = QLabel()
+        self.when.setObjectName("alertWhen")
+        for w in (self.title, self.reason, self.when):
+            text.addWidget(w)
+        text.addStretch(1)
+        self.button = QPushButton()
+        self.button.setObjectName("primary")
+        self.button.setCursor(Qt.PointingHandCursor)
+        self.button.setIconSize(QSize(16, 16))
+        self.button.clicked.connect(self._button)
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.button)
+        buttons.addStretch(1)
+        text.addLayout(buttons)
+        row.addLayout(text, 1)
+        self.thumb = QLabel()
+        self.thumb.setObjectName("alertThumb")
+        self.thumb.setFixedSize(self.THUMB)
+        self.thumb.setAlignment(Qt.AlignCenter)
+        self.thumb.mousePressEvent = self._thumb_clicked
+        row.addWidget(self.thumb, 0, Qt.AlignTop)
+        self.hide()
+
+    def show_alert(self, kind: str, reason: str, since: float, resume_key: str = "F8") -> None:
+        if kind != self.kind:
+            self.capture = ""
+            self.set_capture(None)
+        self.kind = kind
+        self.title.setText(tr("alert_pause" if kind == "pause" else "alert_error"))
+        self.reason.setText(reason)
+        self.when.setText(tr("alert_since", h=time.strftime("%H:%M:%S", time.localtime(since))))
+        if kind == "pause":
+            self.button.setText(tr("btn_resume", key=resume_key))
+            self.button.setIcon(icons.qicon("play", "primary_text"))
+        else:
+            self.button.setText(tr("alert_hide"))
+            self.button.setIcon(QIcon())
+        self.show()
+
+    def clear(self) -> None:
+        self.kind = None
+        self.capture = ""
+        self.hide()
+
+    def set_capture(self, path: str | None) -> None:
+        """Miniature de la capture (chemin complet), ou « pas de capture »."""
+        pm = QPixmap(path) if path else QPixmap()
+        if pm.isNull():
+            self.capture = ""
+            self.thumb.setPixmap(QPixmap())
+            self.thumb.setText(tr("alert_no_capture"))
+            self.thumb.setCursor(Qt.ArrowCursor)
+            self.thumb.setToolTip("")
+            return
+        self.capture = path
+        self.thumb.setText("")
+        self.thumb.setPixmap(pm.scaled(self.THUMB - QSize(4, 4), Qt.KeepAspectRatio,
+                                       Qt.SmoothTransformation))
+        self.thumb.setCursor(Qt.PointingHandCursor)
+        self.thumb.setToolTip(tr("alert_open"))
+
+    def _thumb_clicked(self, _event) -> None:
+        if self.capture:
+            self.open_capture.emit(self.capture)
+
+    def _button(self) -> None:
+        if self.kind == "pause":
+            self.resume.emit()
+        else:
+            self.hide_requested.emit()

@@ -1,14 +1,17 @@
 """Tableau de bord dessiné : les 3 flammes (V2), prêtes ou en recharge, lues
 depuis le bot en marche ou depuis flammes.json quand il est arrêté ; le
-groupe en direct (V3), avec ce que le bot sait de chaque case."""
+groupe en direct (V3), avec ce que le bot sait de chaque case ; le bandeau
+d'alerte (V4), seulement pour une pause involontaire ou une erreur."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -148,6 +151,72 @@ class TestGroupe(unittest.TestCase):
         w._show_party(Snapshot(state="marche", party={6: {"heart": 55}}))
         self.assertEqual(w.party_grid.openers, [6])
         self.assertEqual(w.party_grid.heart_text(6), "55")
+
+
+class TestBandeau(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.w = MainWindow(log_dir=self.dir, load_config=Config, save_config=lambda c: None,
+                            manage_placement=False, tray=False, flames_path=None)
+        self.w.timer.stop()
+        logging.getLogger("bot").setLevel(logging.INFO)
+
+    def tearDown(self):
+        self.w.close()
+        self.w.deleteLater()
+        self.tmp.cleanup()
+
+    def test_quand_afficher(self):
+        kind = MainWindow.alert_kind
+        self.assertIsNone(kind(None))
+        self.assertEqual(kind(Snapshot(state="pause", reason="x")), "pause")
+        self.assertIsNone(kind(Snapshot(state="pause", reason="F8", manual=True)))
+        self.assertIsNone(kind(Snapshot(state="attente", reason="flammes")))
+        self.assertIsNone(kind(Snapshot(state="arret", reason="F9", manual=True)))
+        self.assertEqual(kind(Snapshot(state="arret", error="boum")), "error")
+        self.assertIsNone(kind(Snapshot(state="marche")))
+
+    def test_pause_involontaire_avec_capture(self):
+        from PySide6.QtGui import QPixmap
+        (self.dir / "incidents").mkdir()
+        pm = QPixmap(320, 180)
+        pm.fill()
+        pm.save(str(self.dir / "incidents" / "pause_1.png"))
+        log = logging.getLogger("bot")
+        log.warning("PAUSE : cœur des ouvreurs illisible (F8 pour reprendre)")
+        log.info("capture enregistrée : pause_1.png")
+        w = self.w
+        w._show_alert(Snapshot(state="pause", reason="cœur des ouvreurs illisible"))
+        self.assertFalse(w.alert.isHidden())
+        self.assertIn("illisible", w.alert.reason.text())
+        self.assertTrue(w.alert.capture.endswith("pause_1.png"))
+        self.assertFalse(w.alert.thumb.pixmap().isNull())
+        self.assertIn("F8", w.alert.button.text())
+        with mock.patch.object(w, "toggle_pause") as toggle:
+            w.alert.resume.disconnect()
+            w.alert.resume.connect(w.toggle_pause)
+            w.alert.button.click()
+        toggle.assert_called_once()
+        w._show_alert(Snapshot(state="marche"))             # reprise : le bandeau part
+        self.assertTrue(w.alert.isHidden())
+
+    def test_pause_manuelle_rien(self):
+        self.w._show_alert(Snapshot(state="pause", reason="pause (F8)", manual=True))
+        self.assertTrue(self.w.alert.isHidden())
+
+    def test_erreur_masquee(self):
+        w = self.w
+        snap = Snapshot(state="arret", error="ValueError : boum")
+        w.prev = snap
+        w._show_alert(snap)
+        self.assertFalse(w.alert.isHidden())
+        self.assertEqual(w.alert.thumb.text(), "pas de capture")
+        w.alert.button.click()                              # « Masquer »
+        w._show_alert(snap)
+        self.assertTrue(w.alert.isHidden())
+        w._show_alert(Snapshot(state="arret", error="autre"))   # nouvelle erreur : revient
+        self.assertFalse(w.alert.isHidden())
 
 
 if __name__ == "__main__":

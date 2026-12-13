@@ -247,3 +247,15 @@ Captures : `v2_tableau_<thème>.png` (1 prête, 2 en recharge).
 Côté bot (accord de l'utilisateur, sans changer sa logique) : `Snapshot.party` (`runner.party_view`) publie par case `heart`, `heart_read`, `heart_age`, `refused_until`, `poisoned` ; `Bot.seen_poisoned` garde les dernières cases empoisonnées vues en exploration.
 
 Pour garder de la place aux événements : compteurs **compacts** (icône, chiffre, libellé sur une ligne), fenêtre de 920 × 760. Captures : `v3_tableau_<thème>.png`.
+
+### V4 : bandeau d'alerte (fait)
+
+`AlertBanner` (`app/gui/dashboard_widgets.py`) : bandeau rouge sombre en haut du tableau de bord, comme les bandeaux « Trait » du jeu (dégradé `alert_bg`, filet `alert_border`, liseré rouge à gauche ; nouvelles couleurs dans chaque thème).
+
+- **Quand** : mêmes cas que la notification Windows : pause décidée par le bot seul, ou arrêt sur une erreur du programme. Jamais pour F8 / F9 / boutons, ni pour les attentes prévues (fortitude, flammes).
+- **Contenu** : icône d'avertissement, titre (« Pause involontaire : le bot t'attend » / « Arrêt sur une erreur du programme »), raison, heure de début.
+- **Capture en miniature** : celle que le bot enregistre au moment de la pause (`logs/incidents/`), retrouvée dans le fil des événements ; clic pour l'ouvrir en grand. « pas de capture » sinon.
+- **Bouton** : « Reprendre (F8) » pour une pause (comme F8) ; « Masquer » pour une erreur (le bandeau revient si une autre erreur arrive).
+- Disparaît dès que le bot repart ou qu'on relance.
+
+Captures : `v4_tableau_<thème>.png` (pause « cœur des ouvreurs illisible »).

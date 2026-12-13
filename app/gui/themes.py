@@ -31,6 +31,7 @@ THEMES: dict[str, dict[str, str]] = {
         "btn_top": "#2d281f", "btn_bot": "#1d1a15", "btn_border": "#5a4f3d", "btn_hover": "#b89a6a",
         "primary_top": "#4a3518", "primary_bot": "#2a1e10", "primary_text": "#f0d39b",
         "primary_border": "#d4ad7a", "banner_bg": "#3a2a14", "banner_border": "#6b4b1f",
+        "alert_bg": "#341612", "alert_border": "#7a2e22",
         "sel": "#3a2c17", "title_font": "Palatino Linotype", "body_font": "Segoe UI",
     },
     # Glace et nuit : les bleus et argents de l'Alabaster Wolf Den.
@@ -44,6 +45,7 @@ THEMES: dict[str, dict[str, str]] = {
         "btn_top": "#1d2631", "btn_bot": "#141b24", "btn_border": "#3b4a5b", "btn_hover": "#8fb0cc",
         "primary_top": "#23415c", "primary_bot": "#162a3d", "primary_text": "#dcefff",
         "primary_border": "#7fb6e6", "banner_bg": "#1c2a38", "banner_border": "#3d5a75",
+        "alert_bg": "#2a1419", "alert_border": "#6e2c38",
         "sel": "#22384d", "title_font": "Palatino Linotype", "body_font": "Segoe UI",
     },
     # Moderne et neutre : graphite, un seul accent ambre, sans empattements.
@@ -57,6 +59,7 @@ THEMES: dict[str, dict[str, str]] = {
         "btn_top": "#2a2f36", "btn_bot": "#23272d", "btn_border": "#3a4049", "btn_hover": "#7b8490",
         "primary_top": "#f2a93c", "primary_bot": "#e0901f", "primary_text": "#1b1d21",
         "primary_border": "#f2a93c", "banner_bg": "#3a2f1a", "banner_border": "#6b5323",
+        "alert_bg": "#331a1a", "alert_border": "#7a3434",
         "sel": "#2f3742", "title_font": "Segoe UI Semibold", "body_font": "Segoe UI",
     },
 }
