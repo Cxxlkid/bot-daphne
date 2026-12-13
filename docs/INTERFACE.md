@@ -298,3 +298,32 @@ Codé et testé hors écran (163 tests). **Reste à voir sur le jeu** (l'onglet 
 Pas encore fait : le réglage « Rester visible pendant que le bot tourne (2e écran) » de §3.4 (aujourd'hui la fenêtre se place seule, `placement.py`).
 
 Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<thème>.png` (faux jeu, données d'exemple).
+
+## 13. Reprise (prévue le 15/12)
+
+État : tout est commité jusqu'à G4 (c439567), 163 tests. Rien n'a encore été vu **en vrai** depuis V1 (icônes, flammes, groupe, bandeau, Rythme, Cinzel, Récap, Vérification) : seulement des captures hors écran.
+
+### 1. Test en jeu de l'onglet Vérification (≈ 10 min, en jouant)
+
+`.venv\Scripts\python run_gui.py` → onglet **Vérification** → « Lancer la vérification », puis jouer normalement (aucun clic du bot).
+À noter :
+- l'écran affiché suit-il le jeu (sélection d'étage, exploration, combat Spd/Auto, coffre, mini-jeu, récompenses, carte, défaite) ?
+- des « inconnu » ? (images dans `captures/watch/<date>/`, bouton « Écrans inconnus ») ;
+- l'alerte « jeu recouvert » quand une fenêtre passe devant ;
+- au passage : les onglets Récap (récaps des sessions, Copier) et le tableau de bord à l'arrêt (flammes lues dans `flammes.json`, ouvreurs).
+
+### 2. G5 : profils — questions à trancher avec l'utilisateur
+
+1. **Quels réglages par profil ?** Proposition : *par profil* = étage(s) et alternance, ouvreurs et seuils de cœur, refus, healers / poison ; *communs* = touches, résurrection, défaite / flammes, arrêt auto, interface, avancé.
+2. **Un profil = un donjon + un étage ?** Ex. « Alabaster Wolf Den — B1F » et « … — B2F » séparés, ou un seul profil par donjon avec le choix de l'étage dedans ?
+3. **Gestion dans la fenêtre** : créer / dupliquer / renommer / supprimer un profil depuis l'onglet Réglages (proposé : oui, sauf supprimer le dernier).
+4. Changer de profil seulement bot arrêté (comme les réglages) : proposé.
+5. Migration : le `config.json` actuel devient le profil « Alabaster Wolf Den — B1F » automatiquement, avec une copie de sauvegarde.
+
+### 3. G6 : séance longue lancée depuis la fenêtre (≥ 1 h)
+
+C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœurs, poison), bandeau sur une pause involontaire, carte Rythme après 5 min, notification Windows. Jeu sur l'écran principal, fenêtre sur le 2e écran, **sans jouer pendant ce temps** (le bot prend la souris).
+
+### Ensuite
+
+Phase 6 : exe PyInstaller (penser à `app/gui/fonts/`), assistant de calibrage (le niveau « vérification » existe déjà avec l'onglet G4), test chez le frère.
