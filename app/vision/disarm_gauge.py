@@ -39,7 +39,10 @@ def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
 
     red = ((hue < 8) | (hue > 170)) & (sat > 120) & (val > 40)
     orange = (hue >= 10) & (hue <= 30) & (sat > 150) & (val > 200)
-    white = (sat < 50) & (val > 225)
+    # Curseur : 255 d'habitude, mais ≈ 222–227 quand le perso principal est bas
+    # en PV (écran rouge et trouble, coffre du 13/12 18:28 « curseur figé »).
+    # Seuil 185 : 744 images de plus lues sur 17 940, aucune position changée.
+    white = (sat < 50) & (val > 185)
 
     red_ratio = float(red.mean())
     orange_cols = orange.sum(axis=0) > 0.4 * h

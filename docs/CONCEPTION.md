@@ -374,6 +374,13 @@ Un profil = nom du donjon, liste des étages et leur ordre sur l'écran de séle
   3. **refaire un modèle d'écran** après une mise à jour du jeu : plus tard, car un mauvais découpage peut faire confondre deux écrans.
 - Le mini-jeu ne se calibre pas à la main : le bot l'apprend en jouant (`calibration.json`).
 
+**Backlog : plusieurs profils de farm, au choix dans l'interface (demande du 13/12)** :
+- l'utilisateur choisit dans une liste le profil à lancer, par exemple « Alabaster Wolf Den B1F » (l'actuel) ou d'autres étages et d'autres lieux ;
+- un profil décrit tout le parcours d'un tour, pas seulement un étage. Il faut donc prévoir des **farms plus complexes**, par exemple **deux étages d'un coup** : descendre de B1F à B2F pendant le tour, farmer les deux, puis sortir ;
+- chaque profil garde ses propres réglages (ouvreurs, healers, seuils de cœur…) et ses statistiques ;
+- à concevoir avant de coder : comment le bot reconnaît les escaliers et change d'étage, si un lieu demande de passer par la carte du monde ou par la ville, et comment l'assistant de calibrage apprend un nouveau parcours ;
+- s'ajoute à la phase 5 (choix du profil) et demandera de nouvelles captures pour chaque nouveau lieu.
+
 ### 6.4 Clic ou clavier
 La carte plein écran affiche des raccourcis (« Move to Treasure Chest : E », « Move to Exit : Shift », carte : G). Le bot utilisera **les clics sur les icônes** par défaut, et le **clavier (codes de scan) en secours**. Avantage du clavier : aucune coordonnée à calculer. À vérifier : ces raccourcis marchent-ils aussi sans ouvrir la carte ?
 
@@ -398,7 +405,7 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
 | **2. Reconnaissance d'écrans** | Un détecteur par écran + **tests automatiques** sur les captures de référence | 100 % des captures bien classées |
 | **3. Boucle exploration + combat** | Étapes 1, 2, 3, 3A, 5 (sans coffre : on ferme le coffre avec « Do nothing ») | 1 h de boucle sans blocage |
 | **4. Coffres** | Open → qui ouvre → récompenses ; solveur du mini-jeu testé d'abord sur vidéo | Taux de réussite du mini-jeu ≥ 95 % |
-| **5. Interface + robustesse** | GUI, réglages, statistiques, raccourcis F8/F9, pause souris, gestion des erreurs | Une nuit complète sans intervention |
+| **5. Interface + robustesse** | GUI, réglages, choix du profil de farm (§6.3, backlog), statistiques, raccourcis F8/F9, pause souris, gestion des erreurs | Une nuit complète sans intervention |
 | **6. Multi-PC** | Assistant de calibrage, build PyInstaller, test sur le PC de ton frère | Fonctionne chez lui en < 5 min d'installation |
 
 **Avancement au 12/12 :**
@@ -428,7 +435,12 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
   - 13/12 : **défaite** (Rise again, flammes, §9 « Défaite ») et **récap utilisateur** (§6.5) ; 55 tests ;
   - 13/12, séance F de 22 min (arrêtée à la main, jugée suffisante) : 4 tours, 21 combats, 19 coffres, 14 mini-jeux sur 14 réussis du 1er coup. Corrigé ensuite : Auto en embuscade, fausses alertes « cœur douteux » (le doute n'est jugé que sur la lecture stable), noms de captures sans accents, premier plan, plus de pause sur mouvement de souris ;
   - 13/12 : **poison** codé (§9 « Poison ») ; 70 tests ;
-  - reste à faire : une séance longue, puis l'interface (phase 5).
+  - 13/12 : **résurrection d'un compagnon** codée (§9 « Résurrection ») ;
+  - 13/12, **séance longue** (17:37 → 19:04, ≈ 1 h 25 en 3 morceaux, arrêtée à la main) : 22 tours, 94 combats, 87 coffres, 54 mini-jeux sur 54 réussis (1 au 2e essai, 7 paris, aucun piège), **1 résurrection réussie du 1er coup** (1er cas réel pour le bot), 2 poisons soignés, aucune défaite. 3 problèmes, corrigés :
+    - pause « cœur des ouvreurs illisible » alors que le 1er ouvreur (90) était lisible : l'icône de poison de Kyara-Meru cachait son cœur. Désormais un ouvreur lisible et assez en forme suffit (une lecture *invraisemblable* met toujours en pause) ;
+    - pause « curseur figé » : perso principal bas en PV, écran rouge et trouble, le curseur blanc tombe à ≈ 225 de luminosité au lieu de 255, sous le seuil. Seuil abaissé à 185 : 744 images de plus lues sur les 17 940 enregistrées, aucune position changée ;
+    - capture « cœur douteux » à presque chaque coffre (88 sur 87), lectures pourtant justes et sûres : une seule image sous le seuil suffisait (bordure clignotante de la carte choisie). Le doute doit maintenant durer 0,5 s ;
+  - reste à faire : l'interface (phase 5).
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.

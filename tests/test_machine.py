@@ -331,10 +331,34 @@ class TestOuvreurs(unittest.TestCase):
         self.assertNotIn("coeur douteux", s.incidents)
         self.assertIn("ouvreur 5", s.act.names())
 
+    def test_coeur_douteux_image_isolee(self):
+        # Séance longue du 13/12 : 88 alertes sur 87 coffres, une image isolée
+        # sous le seuil (bordure clignotante de la carte choisie) suffisait.
+        for k in range(15):                      # l'image douteuse tombe à chaque instant possible
+            s = Sim(hearts={5: 90, 6: 100})
+            for i in range(15):
+                s.uncertain = i == k
+                s.run(Screen.WHO_OPENS, 0.1)
+            self.assertNotIn("coeur douteux", s.incidents, k)
+            self.assertIn("ouvreur 5", s.act.names())
+
     def test_coeur_illisible_pause(self):
         s = Sim(hearts={5: None, 6: None})
         s.run(Screen.WHO_OPENS, 6)
         self.assertIn("illisible", s.bot.paused)
+
+    def test_un_ouvreur_illisible_l_autre_suffit(self):
+        # 13/12 : icône de poison à la place du cœur de la case 6, case 5 à 90.
+        s = Sim(hearts={5: 90, 6: None})
+        s.run(Screen.WHO_OPENS, 1.5)
+        self.assertIsNone(s.bot.paused)
+        self.assertIn("ouvreur 5", s.act.names())
+
+    def test_premier_ouvreur_illisible_le_second_ouvre(self):
+        s = Sim(hearts={5: None, 6: 80})
+        s.run(Screen.WHO_OPENS, 1.5)
+        self.assertIsNone(s.bot.paused)
+        self.assertIn("ouvreur 6", s.act.names())
 
     def test_plus_d_ouvreur_fin_du_tour_puis_attente(self):
         s = Sim(hearts={5: 20, 6: 10})

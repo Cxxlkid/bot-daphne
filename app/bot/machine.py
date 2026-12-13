@@ -40,6 +40,7 @@ MAX_UNKNOWN_AFTER_BATTLE_S = 60.0   # animation de mort (défaite) avant le menu
 DEFEAT_SAME_S = 30.0         # menu de défaite revu dans ce délai = même défaite (pas une 2e flamme)
 DEFEAT_SAME_FLAMES_S = 600.0 # idem avec le même nombre de flammes allumées (après une pause, par ex.)
 OPENER_REFUSED_S = 3.0       # « Who will open it? » encore là X s après le clic : ouvreur refusé
+DOUBT_S = 0.5                # chiffre douteux pendant X s d'affilée : capture
 HEART_READ_TIMEOUT_S = 5.0   # cœurs illisibles plus longtemps : pause
 WAIT_LOG_S = 60.0            # attente (fortitude, flammes) : un point dans le journal par minute
 MAX_HEART_DROP = 15          # baisse plus forte entre deux coffres = lecture invraisemblable (un piège coûte 6–7)
@@ -100,6 +101,7 @@ class Memory:
     battle_clicks: dict[str, int] = field(default_factory=dict)   # Spd / Auto, par combat
     opener_clicked: int | None = None     # ouvreur cliqué sur l'écran « Who will open it? » en cours
     doubt_saved: bool = False             # capture d'un cœur douteux déjà faite pour ce coffre
+    doubt_since: float | None = None      # chiffre douteux vu sans interruption depuis
     defeat_new: bool | None = None        # menu de défaite en cours : nouvelle défaite ? (None = pas décidé)
 
 
@@ -282,6 +284,7 @@ class Bot:
         if screen == Screen.WHO_OPENS:
             self.m.opener_clicked = None
             self.m.doubt_saved = False
+            self.m.doubt_since = None
             self.openers.reset_reading()
 
     # ------------------------------------------------------------- écrans
@@ -428,13 +431,27 @@ class Bot:
         stable = self.openers.observe(now, values)
         # Doute jugé sur la lecture stable seulement : les premières images
         # (fenêtre en train de s'ouvrir) sont souvent mal lues (vu le 13/12).
-        if stable is not None and any(readings[s].uncertain for s in slots) \
-                and not self.m.doubt_saved:
+        # Le doute doit DURER (DOUBT_S) : une image isolée sous le seuil (bordure
+        # clignotante de la carte choisie) n'est pas un doute. Séance du 13/12 :
+        # 88 alertes sur 87 coffres, toutes sur des lectures justes et sûres.
+        if any(readings[s].uncertain for s in slots):
+            if self.m.doubt_since is None:
+                self.m.doubt_since = now
+        else:
+            self.m.doubt_since = None
+        if stable is not None and self.m.doubt_since is not None \
+                and now - self.m.doubt_since >= DOUBT_S and not self.m.doubt_saved:
             self.m.doubt_saved = True
             log.info("  cœur lu avec un chiffre douteux : %s (capture enregistrée)", values)
             self.incident("coeur douteux")
         if stable is not None and all(v is not None for v in stable.values()):
             return stable                          # illisible n'est pas « trop bas » : on attend
+        # Un ouvreur lisible et assez en forme suffit : un autre peut être
+        # illisible sans gêner (icône de poison à la place du cœur, vu le 13/12
+        # sur Kyara-Meru alors que NoalshaDesu, 1er ouvreur, avait 90).
+        # Pas si une lecture est invraisemblable : là, on préfère que tu vérifies.
+        if stable is not None and not implausible and self.openers.choose(now, stable) is not None:
+            return stable
         if now - self.m.screen_since > HEART_READ_TIMEOUT_S:
             if self.cfg.opener_min_heart <= 0:
                 return {s: None for s in slots}     # contrôle désactivé : on ouvre quand même
