@@ -2,7 +2,7 @@
 
 Rédigée le 13/12/2026, après la séance longue (≈ 1 h 25 sans blocage une fois les 3 corrections faites). Le bot marche ; il se lance aujourd'hui en ligne de commande (`run_bot.py`), se règle en éditant `config.json` et ne montre ses chiffres que dans la console. Cette phase lui donne une fenêtre, pour ton frère qui ne touchera jamais un fichier JSON.
 
-Tes réponses du 13/12 sont intégrées (§7). Avancement (§6) : G1 et G2 faites et vérifiées en jeu le 13/12 (§8).
+Tes réponses du 13/12 sont intégrées (§7). Avancement (§6) : G1 et G2 faites et vérifiées en jeu le 13/12 (§8) ; G3 faite (§9) ; direction artistique « Daphne » (§10).
 
 ---
 
@@ -57,7 +57,7 @@ Une seule fenêtre (≈ 900 × 650), 4 onglets.
 
 ### 3.2 Onglet « Réglages »
 
-Les réglages de `config.json`, en français, rangés par thème, avec une aide d'une ligne sous chacun. Modifiables seulement bot arrêté ou en pause. Vérification immédiate (même règles que `Config.validate`) : message rouge sous le champ fautif, bouton « Enregistrer » grisé tant qu'une erreur reste.
+Les réglages de `config.json`, en français, rangés par thème, avec une aide d'une ligne sous chacun. Modifiables seulement bot arrêté (le bot lit ses réglages au démarrage ; décidé au codage de G3, plus simple et plus sûr que de les changer en pause). Vérification immédiate (même règles que `Config.validate`) : message rouge sous le champ fautif, bouton « Enregistrer » grisé tant qu'une erreur reste.
 
 | Groupe | Réglages | Contrôle |
 |---|---|---|
@@ -107,7 +107,7 @@ La phase 5 prépare la place sans faire le travail complet :
 |---|---|---|
 | G1 ✅ | `BotRunner` extrait de `run_bot.py`, sans changement de comportement | 96 tests + 10 min de séance en ligne de commande |
 | G2 ✅ | Fenêtre PySide6 et thème sombre, tableau de bord, Démarrer / Pause / Arrêter, compteurs et événements en direct, notification de pause involontaire | séance de 20 min lancée depuis la fenêtre ; F8 / F9 toujours actifs |
-| G3 | Onglet Réglages (grille des cases, validation, enregistrement), français / anglais | tests : chaque réglage aller-retour fenêtre → `config.json` → `Config` ; valeurs fausses refusées |
+| G3 ✅ | Onglet Réglages (grille des cases, validation, enregistrement), français / anglais | tests : chaque réglage aller-retour fenêtre → `config.json` → `Config` ; valeurs fausses refusées |
 | G4 | Onglets Récap et Vérification | vérification à la main sur le jeu |
 | G5 | Profils (structure, migration du `config.json` actuel) | tests de migration |
 | G6 | Séance longue lancée depuis la fenêtre | ≥ 1 h sans intervention |
@@ -150,3 +150,73 @@ Puis phase 6 : exe PyInstaller, assistant de calibrage, test chez ton frère.
 - **G1** (`run_bot.py --minutes 10`) : 2 tours, 15 combats, 10 coffres, 8/8 mini-jeux, aucun problème, arrêt à 10 min avec récap.
 - **G2** (depuis la fenêtre) : 19 min, 7 tours, 26 coffres, 16/16 mini-jeux (4 paris), aucune pause involontaire ; pause puis arrêt demandés, récap écrit. Au démarrage, le jeu a perdu le premier plan 4 fois en 7 s (clics dans la fenêtre pendant qu'on la plaçait) : le bot l'a remis devant à chaque fois.
 - Option ajoutée : `run_bot.py --minutes N`.
+
+## 9. G3 : onglet Réglages (13/12 au soir)
+
+- `app/gui/settings_tab.py` : tous les champs de `config.json`, en 9 groupes (Farm, Ouvreurs, Poison, Résurrection, Défaite, Arrêt automatique, Touches, Interface, Avancé replié), une ligne d'aide chacun.
+- Les champs bornent les valeurs ; les règles entre champs (cœur de reprise ≥ cœur minimal, au moins un ouvreur, un soigneur si le soin est coché, deux touches différentes, titre non vide) s'affichent en rouge sous le champ et grisent « Enregistrer ». `Config.validate()` repasse derrière, et `config.save()` refuse d'écrire une config fausse (écriture atomique).
+- Grille 3 × 2 des cases dessinée comme dans le jeu : clic = ajouter dans l'ordre, re-clic = retirer ; losange orange numéroté.
+- Boutons Enregistrer / Annuler les modifications / Valeurs par défaut (confirmation). Onglet verrouillé pendant que le bot tourne. Démarrer avec des modifications non enregistrées → proposition de les enregistrer.
+- Nouveaux réglages : `language` (fr / en, appliquée tout de suite à toute la fenêtre) et `notify_involuntary_pause`. Nouvelles règles dans `Config.validate()` (ouvreur en double, durées positives, touches F1–F12 distinctes…).
+- Tests : `tests/test_settings.py` (aller-retour de chaque champ fenêtre → fichier → Config, erreurs, verrouillage, défaut, fichier illisible, passage en anglais). 125 tests OK.
+- Aperçus : `docs/interface/g3_tableau_de_bord.png`, `docs/interface/g3_reglages.png`.
+
+## 10. Direction artistique « Daphne » (13/12)
+
+Sources : les écrans du jeu (`docs/reference-screens/`) et le guide de la communauté (wizardry.fasterthoughts.io). On s'en inspire sans rien copier (aucune image du jeu dans l'interface).
+
+| Élément | Jeu / guide | Interface |
+|---|---|---|
+| Fond | guide : brun-noir chaud (#29251e), en-tête #1a1814 ; jeu : bords très sombres | #15130f, panneaux #1d1a15 → #221e18 en dégradé |
+| Texte | guide : parchemin (#e9e7e2 à 82 %) | #e6dfcf, aide #857d6f |
+| Titres | guide : doré #d4ad7a, police à empattements (Zen Old Mincho) ; jeu : empattements fins | doré #d4ad7a, Palatino Linotype (présente sous Windows) |
+| Accent | guide : orange #d48011 ; jeu : losanges orange des repères | ambre #e3952b, losanges numérotés |
+| Cadres | jeu : panneaux sombres, filet clair de 1 px, séparateur qui s'estompe sous les titres | filet #3d362b (#8c7651 au survol, doré si choisi), séparateur doré dégradé |
+| Boutons | jeu : boutons sombres à filet (Stats / Skills…) | dégradé sombre, filet ; bouton principal à filet doré |
+| États | jeu : barres vertes, bandeau rouge sombre (Trait) | marche vert #7cc25c, pause ambre, attente bleu #6f9be0, arrêt rouge #d0573f |
+
+### Thèmes au choix (13/12, demande : « essaye plusieurs DA », simples, sans mèmes)
+
+Réglage « Thème » (onglet Réglages → Interface), appliqué tout de suite. `app/gui/themes.py` : une palette et deux polices par thème ; `theme.qss` est un modèle commun ; flèches et coche dessinées dans la couleur du thème. Planche : `docs/interface/themes_comparaison.png`.
+
+1. **Daphne** (par défaut) : brun-noir, parchemin et or (ci-dessus).
+2. **Abysse** (variante) : glace et nuit, bleus et argents de l'Alabaster Wolf Den.
+3. **Graphite** (variante) : moderne et neutre, accent ambre, sans empattements (proche de G2).
+
+Un 4e thème clair (« Parchemin ») a été essayé et écarté le 13/12 : beaucoup trop clair.
+
+**Décision du 13/12** : direction artistique simple, **pas de mèmes** dans l'interface. Peut-être plus tard une icône de programme personnalisée.
+
+### Idées pour la suite (à choisir)
+
+1. **Polices du jeu** : embarquer Cinzel (titres gravés, proche de « Alabaster Wolf Den ») et une police à empattements lisible pour le texte (licence libre OFL). Demande un téléchargement : à valider.
+2. **Groupe sur le tableau de bord** : la grille 3 × 2 en direct, avec le cœur de chaque case (♥ 90), les ouvreurs repérés par leur losange, un perso empoisonné en violet, un compagnon mort grisé.
+3. **Flammes dessinées** : trois vraies flammes (allumée ambre / éteinte grise) avec le compte à rebours de recharge.
+4. **Bandeau d'alerte façon « Trait »** : pause involontaire ou erreur dans un bandeau rouge sombre en haut du tableau de bord, avec la capture en miniature.
+5. ~~Mèmes~~ : abandonné le 13/12 (DA simple). Reste la bannière optionnelle `perso/banniere.png`.
+6. **Fond texturé** : léger vignettage sombre sur les bords (comme l'écran de sélection du donjon).
+7. **Petit graphique** : coffres par heure au fil de la session, et courbe du cœur des ouvreurs.
+8. **Couleurs d'élément** : losanges rouge / bleu / violet (comme les gemmes devant « Lv.70 ») pour distinguer les types d'événements.
+9. **Son** (optionnel, coupable) : un petit son à la pause involontaire.
+
+## 11. Améliorations visuelles (V1 à V5, reprise du 13/12 au soir)
+
+Plan validé : V1 icônes → V2 flammes dessinées → V3 groupe en direct → V4 bandeau d'alerte → V5 finitions. Une étape à la fois, captures des 3 thèmes dans `docs/interface/`, commit par étape sur demande.
+
+Décisions de l'utilisateur : V3 peut ajouter au `Snapshot` de `runner.py` les données que le bot lit déjà (cœurs, poison, morts), **sans toucher à sa logique** ; flammes **fixes** (pas de scintillement) ; icônes **au trait fin**, comme les pictogrammes du jeu.
+
+Captures et tests toujours **hors écran** (`QT_QPA_PLATFORM=offscreen`) : l'utilisateur joue pendant ce temps, aucune fenêtre ne doit prendre le focus.
+
+### V1 : icônes (faite)
+
+`app/gui/icons.py` : 26 icônes dessinées en code (QPainter) sur une grille 24 × 24, au trait fin arrondi, dans une couleur du thème. Aucune image à livrer, aucune image du jeu. Planches : `docs/interface/icones_<thème>.png`.
+
+| Où | Icônes |
+|---|---|
+| Onglets | boussole (tableau de bord), engrenage (réglages), parchemin (récap), loupe (vérification) ; grises au repos, dorées sur l'onglet choisi |
+| Compteurs | boucle (tours), épées croisées (combats), coffre, cadenas (mini-jeux), pointes (pièges), ânkh (résurrections), goutte (poison), crâne (défaites) |
+| Sections des réglages | escalier (farm), clé (ouvreurs), goutte (poison), ânkh (résurrection), flamme (défaite), sablier (arrêt auto), touche (raccourcis), écran (interface), curseurs (avancé) |
+| Boutons | lecture, pause (devient lecture en pause), arrêt (rouge) |
+| Événements | une icône par type (`EVENT_ICONS`), dans la couleur de l'événement |
+
+En réserve pour V2–V4 : flamme, cœur, avertissement, fenêtre, appareil photo. Captures : `v1_tableau_<thème>.png`, `v1_reglages_<thème>.png`.

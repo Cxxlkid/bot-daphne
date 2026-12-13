@@ -15,6 +15,7 @@ from app.core.window import DEFAULT_TITLE
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "config.json"
+THEMES = ("daphne", "abysse", "graphite")   # voir app/gui/themes.py
 
 
 @dataclass
@@ -64,6 +65,11 @@ class Config:
     revive_min_hp: float = 0.5              # PV du perso principal (part de la barre) pour tenter
     revive_max_attempts: int = 2            # ratés au plus (≈ 180 PV chacun)
     revive_pause_if_dead: bool = True       # compagnon resté mort : pause à la fin du combat
+    # Interface (phase 5) : langue des textes de la fenêtre, notification
+    # Windows quand le bot se met en pause tout seul.
+    language: str = "fr"
+    theme: str = "daphne"                   # daphne (défaut), abysse, graphite
+    notify_involuntary_pause: bool = True
 
     def floor_index(self, run: int) -> int:
         """Numéro du bouton d'étage (0 = premier) pour le tour `run`."""
@@ -111,6 +117,29 @@ class Config:
             errors.append("revive_max_attempts : de 1 à 5")
         if self.when_no_opener not in ("wait", "stop"):
             errors.append('when_no_opener : "wait" ou "stop"')
+        if len(set(self.chest_opener_slots)) != len(self.chest_opener_slots):
+            errors.append("chest_opener_slots : une case en double")
+        if self.opener_refused_cooldown_min < 0:
+            errors.append("opener_refused_cooldown_min ne peut pas être négatif")
+        for name in ("reward_click_interval_s", "idle_detect_s", "max_battle_duration_s",
+                     "disarm_bet_after_s", "disarm_retry_bet_after_s"):
+            if getattr(self, name) <= 0:
+                errors.append(f"{name} doit être positif")
+        if self.stop_after_runs < 0 or self.stop_after_minutes < 0:
+            errors.append("stop_after_runs / stop_after_minutes : 0 (jamais) ou plus")
+        keys = [k.upper() for k in self.hotkeys.values()]
+        if set(self.hotkeys) != {"start_pause", "stop"}:
+            errors.append('hotkeys : "start_pause" et "stop"')
+        if any(k not in [f"F{i}" for i in range(1, 13)] for k in keys):
+            errors.append("hotkeys : touches F1 à F12")
+        if len(set(keys)) != len(keys):
+            errors.append("hotkeys : la même touche pour deux actions")
+        if self.theme not in THEMES:
+            errors.append("theme : " + ", ".join(THEMES))
+        if self.language not in ("fr", "en"):
+            errors.append('language : "fr" ou "en"')
+        if not self.game_window_title.strip():
+            errors.append("game_window_title est vide")
         return errors
 
 
@@ -137,6 +166,16 @@ def load(path: Path = CONFIG_PATH) -> Config:
     return cfg
 
 
+def save(cfg: Config, path: Path = CONFIG_PATH) -> None:
+    """Écrit tous les réglages (fichier temporaire puis remplacement : un
+    arrêt brutal ne laisse jamais un config.json à moitié écrit)."""
+    errors = cfg.validate()
+    if errors:
+        raise ValueError(" ; ".join(errors))
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(asdict(cfg), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
 def write_default(path: Path = CONFIG_PATH) -> None:
-    path.write_text(json.dumps(asdict(Config()), indent=2, ensure_ascii=False) + "\n",
-                    encoding="utf-8")
+    save(Config(), path)

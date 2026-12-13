@@ -15,7 +15,7 @@ from typing import Callable
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSizePolicy, QSystemTrayIcon,
                                QTabWidget, QVBoxLayout, QWidget)
@@ -24,18 +24,26 @@ from app.bot import config as config_mod
 from app.bot.config import Config
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
-from app.gui import placement
+from app.gui import icons, placement, themes
 from app.gui.events import Event, EventFeed, clock
+from app.gui import i18n
 from app.gui.i18n import tr
+from app.gui.settings_tab import SettingsTab
 
 ROOT = Path(__file__).resolve().parents[2]
 THEME = Path(__file__).with_name("theme.qss")
 BANNER = ROOT / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
 POLL_MS = 500
 FLAMES_TOTAL = 3
-KIND_COLORS = {"info": "#c9ced6", "ok": "#5fd08a", "warn": "#f2b350", "error": "#e06c6c"}
 
 RunnerFactory = Callable[[Config, Path, Path], BotRunner]
+
+
+def load_theme(name: str | None = None) -> str:
+    """Feuille de style du thème (réglage « theme »)."""
+    if name:
+        themes.set_theme(name)
+    return themes.stylesheet()
 
 
 def app_icon() -> QIcon:
@@ -44,24 +52,43 @@ def app_icon() -> QIcon:
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor("#262c35"))
+    p.setBrush(QColor(themes.palette()["panel"]))
     p.setPen(Qt.NoPen)
     p.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    p.setBrush(QColor("#e09a2e"))
+    p.setBrush(QColor(themes.palette()["accent"]))
     p.drawEllipse(18, 22, 28, 32)
-    p.setBrush(QColor("#f7d27a"))
+    p.setBrush(QColor(themes.palette()["value"]))
     p.drawEllipse(26, 34, 12, 16)
     p.end()
     return QIcon(pm)
 
 
+# Icône de chaque compteur et de chaque onglet (app/gui/icons.py).
+STAT_ICONS = {
+    "stat_runs": "runs", "stat_battles": "battles", "stat_chests": "chests",
+    "stat_disarm": "disarm", "stat_traps": "traps", "stat_revives": "revives",
+    "stat_poison": "poison", "stat_defeats": "defeats",
+}
+TAB_ICONS = ["dashboard", "settings", "recap", "check"]
+
+
 class StatCard(QFrame):
-    def __init__(self, label: str):
+    def __init__(self, label: str, icon: str | None = None):
         super().__init__()
         self.setObjectName("card")
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 10)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 10, 14, 10)
+        row.setSpacing(12)
+        if icon:
+            self.icon = QLabel()
+            self.icon.setObjectName("cardIcon")
+            self.icon.setPixmap(icons.pixmap(icon, "title", 26))
+            self.icon.setAlignment(Qt.AlignTop)
+            self.icon.setContentsMargins(0, 6, 0, 0)
+            row.addWidget(self.icon)
+        lay = QVBoxLayout()
         lay.setSpacing(0)
+        row.addLayout(lay, 1)
         self.value = QLabel("0")
         self.value.setObjectName("cardValue")
         self.label = QLabel(label)
@@ -97,12 +124,14 @@ class MainWindow(QMainWindow):
     def __init__(self, log_dir: Path = ROOT / "logs", observe: bool = False,
                  runner_factory: RunnerFactory | None = None,
                  load_config: Callable[[], Config] = config_mod.load,
+                 save_config: Callable[[Config], None] = config_mod.save,
                  find_game=get_game_window, feed: EventFeed | None = None,
                  manage_placement: bool = True, tray: bool = True):
         super().__init__()
         self.log_dir = log_dir
         self.observe = observe
         self.load_config = load_config
+        self.save_config = save_config
         self.find_game = find_game
         self.manage_placement = manage_placement
         self.runner_factory = runner_factory or self._default_runner
@@ -138,12 +167,17 @@ class MainWindow(QMainWindow):
         outer.setContentsMargins(14, 12, 14, 14)
         tabs = self.tabs = QTabWidget()
         tabs.addTab(self._build_dashboard(), tr("tab_dashboard"))
-        for key, msg in (("tab_settings", "coming_g3"), ("tab_recap", "coming_g4"),
-                         ("tab_check", "coming_g4")):
+        self.settings = SettingsTab(self.load_config, self.save_config)
+        self.settings.saved.connect(self._settings_saved)
+        tabs.addTab(self.settings, tr("tab_settings"))
+        for key, msg in (("tab_recap", "coming_g4"), ("tab_check", "coming_g4")):
             w = QLabel(tr(msg))
             w.setObjectName("placeholder")
             w.setAlignment(Qt.AlignCenter)
             tabs.addTab(w, tr(key))
+        tabs.setIconSize(QSize(18, 18))
+        for i, name in enumerate(TAB_ICONS):
+            tabs.setTabIcon(i, icons.qicon(name, "muted", on="title"))
         outer.addWidget(tabs)
         self.setCentralWidget(root)
 
@@ -195,14 +229,17 @@ class MainWindow(QMainWindow):
         self.btn_start.clicked.connect(self.start)
         self.btn_pause.clicked.connect(self.toggle_pause)
         self.btn_stop.clicked.connect(self.stop)
+        self.btn_start.setIcon(icons.qicon("play", "primary_text"))
+        self.btn_stop.setIcon(icons.qicon("stop", "error"))
         for b in (self.btn_start, self.btn_pause, self.btn_stop):
+            b.setIconSize(QSize(16, 16))
             b.setCursor(Qt.PointingHandCursor)
             status.addWidget(b)
         lay.addLayout(status)
 
         grid = QGridLayout()
         grid.setSpacing(10)
-        self.cards = {k: StatCard(tr(k)) for k in (
+        self.cards = {k: StatCard(tr(k), STAT_ICONS[k]) for k in (
             "stat_runs", "stat_battles", "stat_chests", "stat_disarm",
             "stat_traps", "stat_revives", "stat_poison", "stat_defeats")}
         for i, card in enumerate(self.cards.values()):
@@ -218,7 +255,7 @@ class MainWindow(QMainWindow):
 
         head = QHBoxLayout()
         title = QLabel(tr("events"))
-        title.setStyleSheet("font-weight: 600;")
+        title.setObjectName("eventsTitle")
         head.addWidget(title)
         head.addStretch(1)
         hint = QLabel(tr("see_capture"))
@@ -226,6 +263,7 @@ class MainWindow(QMainWindow):
         head.addWidget(hint)
         lay.addLayout(head)
         self.events = QListWidget()
+        self.events.setIconSize(QSize(16, 16))
         self.events.itemDoubleClicked.connect(self._open_capture)
         lay.addWidget(self.events, 1)
         return page
@@ -250,9 +288,41 @@ class MainWindow(QMainWindow):
     def running(self) -> bool:
         return self.thread is not None and self.thread.is_alive()
 
+    def _settings_saved(self, cfg: Config) -> None:
+        changed = False
+        if cfg.language != i18n.lang():
+            i18n.set_lang(cfg.language)
+            changed = True
+        if cfg.theme != themes.current():
+            app = QApplication.instance()
+            if app is not None:
+                app.setStyleSheet(load_theme(cfg.theme))
+            else:
+                themes.set_theme(cfg.theme)
+            self.setWindowIcon(app_icon())
+            changed = True
+        if changed:
+            self._rebuild()
+
+    def _rebuild(self) -> None:
+        """Reconstruit la fenêtre (changement de langue), onglet courant gardé."""
+        index = self.tabs.currentIndex()
+        self.setWindowTitle(tr("app_title") + (" — observation" if self.observe else ""))
+        self._build()
+        self.tabs.setCurrentIndex(index)
+        self.last_seq = 0
+        if self.tray is not None:
+            self.tray.contextMenu().actions()[0].setText(tr("tray_show"))
+        self.poll()
+
     def start(self) -> None:
         if self.running():
             return
+        if self.settings.dirty():
+            ans = QMessageBox.question(self, tr("app_title"), tr("save_before_start"))
+            if ans == QMessageBox.Yes and not self.settings.save():
+                self.tabs.setCurrentWidget(self.settings)
+                return
         try:
             cfg = self.load_config()
         except ValueError as e:
@@ -331,11 +401,12 @@ class MainWindow(QMainWindow):
         if snap is not None:
             self._show_stats(snap)
             title = should_notify(self.prev, snap)
-            if title:
+            if title and (self.cfg is None or self.cfg.notify_involuntary_pause):
                 self.notify(title, snap.error or snap.reason)
             self._follow_window(self.prev, snap)
             self.prev = snap
         self._pull_events()
+        self.settings.set_locked(alive)
         if self.closing and not alive:
             self.close()
 
@@ -350,7 +421,7 @@ class MainWindow(QMainWindow):
             self.showMinimized()
 
     def _show_state(self, snap: Snapshot | None, alive: bool) -> None:
-        keys = self.cfg.hotkeys if self.cfg else Config().hotkeys
+        keys = self.cfg.hotkeys if alive and self.cfg else self.settings.saved_cfg.hotkeys
         state = snap.state if snap else "idle"
         self.state_label.setText("●  " + tr(f"state_{state}"))
         self.state_label.setProperty("state", state)
@@ -370,6 +441,10 @@ class MainWindow(QMainWindow):
         self.state_detail.setText(detail)
         paused = state in ("pause", "attente")
         self.btn_pause.setText(tr("btn_resume" if paused else "btn_pause", key=keys["start_pause"]))
+        icon = "play" if paused else "pause"
+        if self.btn_pause.property("icon_name") != icon:
+            self.btn_pause.setProperty("icon_name", icon)
+            self.btn_pause.setIcon(icons.qicon(icon, "text"))
         self.btn_stop.setText(tr("btn_stop", key=keys["stop"]))
         self.btn_start.setEnabled(not alive)
         self.btn_pause.setEnabled(alive and state != "demarrage")
@@ -395,19 +470,22 @@ class MainWindow(QMainWindow):
         c["stat_poison"].set(s["poison_cures"])
         c["stat_defeats"].set(s["defeats"])
 
+        pal = themes.palette()
+        head = (f"<span style='font-family:{pal['title_font']}; font-size:11pt; "
+                f"color:{pal['title']}'>")
         back = sorted(snap.flames_back)
         lit = max(0, FLAMES_TOTAL - len(back))
-        dots = ("<span style='font-size:14pt; color:#f2b350'>" + "●" * lit + "</span>"
-                + "<span style='font-size:14pt; color:#4a525e'>" + "●" * (FLAMES_TOTAL - lit) + "</span>")
+        dots = (f"<span style='font-size:14pt; color:{pal['accent']}'>" + "●" * lit + "</span>"
+                + f"<span style='font-size:14pt; color:{pal['help']}'>"
+                + "●" * (FLAMES_TOTAL - lit) + "</span>")
         detail = (tr("flames_back", n=len(back), h=time.strftime("%H:%M", time.localtime(back[0])))
                   if back else tr("flames_all"))
-        self.flames_label.setText(f"<b>{tr('flames')}</b> &nbsp;{dots}&nbsp; "
-                                  f"<span style='color:#9aa3b0'>{detail}</span>")
+        muted = f"<span style='color:{pal['muted']}'>"
+        self.flames_label.setText(f"{head}{tr('flames')}</span> &nbsp;{dots}&nbsp; {muted}{detail}</span>")
         hearts = s.get("hearts") or {}
         text = (", ".join(f"{tr('slot', n=k)} = {v}" for k, v in sorted(hearts.items()))
                 if hearts else tr("hearts_none"))
-        self.hearts_label.setText(f"<b>{tr('hearts')}</b> &nbsp;"
-                                  f"<span style='color:#9aa3b0'>{text}</span>")
+        self.hearts_label.setText(f"{head}{tr('hearts')}</span> &nbsp;{muted}{text}</span>")
 
     def _pull_events(self) -> None:
         for e in self.feed.since(self.last_seq):
@@ -423,7 +501,11 @@ class MainWindow(QMainWindow):
 
     def _add_event(self, e: Event) -> None:
         item = QListWidgetItem(f"{clock(e.t)}   {e.text}" + ("  📷" if e.capture else ""))
-        item.setForeground(QBrush(QColor(KIND_COLORS.get(e.kind, "#c9ced6"))))
+        pal = themes.palette()
+        color = pal.get({"info": "text"}.get(e.kind, e.kind), pal["text"])
+        item.setForeground(QBrush(QColor(color)))
+        item.setIcon(QIcon(icons.pixmap(icons.event_icon(e.text),
+                                        "title" if e.kind == "info" else color, 16)))
         item.setData(Qt.UserRole, e.capture)
         item.setData(Qt.UserRole + 1, e.seq)
         self.events.insertItem(0, item)          # le plus récent en haut

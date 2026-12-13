@@ -162,7 +162,8 @@ class TestWindow(unittest.TestCase):
 
         game = SimpleNamespace(client=SimpleNamespace(left=0, top=0, right=2560, bottom=1440))
         self.win = MainWindow(self.dir, observe=True, runner_factory=factory,
-                              load_config=Config, find_game=lambda title: game,
+                              load_config=Config, save_config=lambda c: None,
+                              find_game=lambda title: game,
                               manage_placement=False, tray=False)
 
     def tearDown(self):

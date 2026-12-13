@@ -18,20 +18,27 @@ sys.path.insert(0, str(ROOT))
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from app.bot import config as config_mod  # noqa: E402
 from app.gui import i18n  # noqa: E402
-from app.gui.main_window import THEME, MainWindow  # noqa: E402
+from app.gui.main_window import MainWindow, load_theme  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--observation", action="store_true", help="aucun clic, aucune touche")
-    ap.add_argument("--langue", choices=i18n.LANGS, default="fr")
+    ap.add_argument("--langue", choices=i18n.LANGS, default=None,
+                    help="remplace la langue choisie dans les réglages")
     args = ap.parse_args()
-    i18n.set_lang(args.langue)
+    try:
+        cfg = config_mod.load()
+        lang, theme = cfg.language, cfg.theme
+    except ValueError:
+        lang, theme = "fr", "daphne"
+    i18n.set_lang(args.langue or lang)
 
     app = QApplication(sys.argv)
     app.setApplicationName(i18n.tr("app_title"))
-    app.setStyleSheet(THEME.read_text(encoding="utf-8"))
+    app.setStyleSheet(load_theme(theme))
     app.setQuitOnLastWindowClosed(True)
     win = MainWindow(ROOT / "logs", observe=args.observation)
     win.show()
