@@ -133,3 +133,121 @@ class FlameRow(QWidget):
         p.setPen(C("text"))
         p.drawText(r.adjusted(0, 16, 0, 0), Qt.AlignHCenter | Qt.AlignTop,
                    remaining(back - self.now))
+
+
+class PartyGrid(QWidget):
+    """Le groupe en direct, disposé comme dans le jeu (cases 1-2-3 en haut,
+    4-5-6 en bas). Pour chaque case, ce que le bot sait : cœur des ouvreurs
+    (estimé avec la remontée, « ~ » si la lecture date), rang d'ouvreur
+    (losange), ouvreur refusé (jusqu'à quelle heure), poison (violet).
+    Le bot ne sait pas quel compagnon est mort : rien n'est grisé pour ça."""
+
+    CARD = QSize(104, 70)
+    GAP = 8
+    OLD_READ_S = 120             # au-delà, le cœur affiché est une estimation
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.party: dict[int, dict] = {}
+        self.openers: list[int] = []
+        self.min_heart = 0
+        self.setFixedSize(3 * self.CARD.width() + 2 * self.GAP + 2,
+                          2 * self.CARD.height() + self.GAP + 2)
+
+    def set_state(self, party: dict, openers: list[int], min_heart: int) -> None:
+        self.party = {int(k): v for k, v in (party or {}).items()}
+        self.openers = list(openers)
+        self.min_heart = min_heart
+        self.update()
+
+    def rect_of(self, slot: int) -> QRectF:
+        i = slot - 1
+        return QRectF(1 + (i % 3) * (self.CARD.width() + self.GAP),
+                      1 + (i // 3) * (self.CARD.height() + self.GAP),
+                      self.CARD.width(), self.CARD.height())
+
+    def heart_text(self, slot: int) -> str | None:
+        d = self.party.get(slot, {})
+        if "heart" not in d:
+            return "—" if slot in self.openers else None
+        old = d.get("heart_age", 0) > self.OLD_READ_S and d["heart"] != d.get("heart_read")
+        return ("~" if old else "") + str(d["heart"])
+
+    def caption(self, slot: int) -> tuple[str, str] | None:
+        """(texte, couleur) en bas de la carte : poison, refus, perso principal."""
+        d = self.party.get(slot, {})
+        if d.get("poisoned"):
+            return tr("slot_poisoned"), "poison"
+        if d.get("refused_until"):
+            h = time.strftime("%H:%M", time.localtime(d["refused_until"]))
+            return tr("slot_refused", h=h), "muted"
+        if slot == 2:
+            return tr("slot_main"), "help"
+        return None
+
+    def paintEvent(self, _):  # noqa: N802
+        from app.gui.widgets import diamond, serif
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        for slot in range(1, 7):
+            r = self.rect_of(slot)
+            d = self.party.get(slot, {})
+            poisoned = bool(d.get("poisoned"))
+            opener = slot in self.openers
+            g = QLinearGradient(r.topLeft(), r.bottomLeft())
+            top = C("card_hi") if opener else C("card")
+            if poisoned:
+                tint = C("poison")
+                tint.setAlpha(45)
+                top = QColor(top)
+                g.setColorAt(0, top)
+                g.setColorAt(1, C("panel"))
+                p.setBrush(g)
+                p.setPen(Qt.NoPen)
+                p.drawRoundedRect(r, 4, 4)
+                p.setBrush(tint)
+            else:
+                g.setColorAt(0, top)
+                g.setColorAt(1, C("panel"))
+                p.setBrush(g)
+            border = C("poison") if poisoned else (C("line_hi") if opener else C("line"))
+            p.setPen(QPen(border, 1.4 if poisoned else 1))
+            p.drawRoundedRect(r, 4, 4)
+
+            # Ligne du haut : « Case n », goutte de poison, losange d'ouvreur.
+            p.setPen(C("text") if opener else C("muted"))
+            p.setFont(serif(9, opener))
+            p.drawText(r.adjusted(8, 4, 0, 0), Qt.AlignLeft | Qt.AlignTop, tr("slot_card", n=slot))
+            right = r.right() - 13
+            if opener:
+                refused = bool(d.get("refused_until"))
+                diamond(p, right, r.top() + 12, 8.5, C("muted").name() if refused
+                        else themes.palette()["accent"], str(self.openers.index(slot) + 1))
+                right -= 22
+            if poisoned:
+                p.drawPixmap(int(right - 8), int(r.top() + 4), icons.pixmap("poison", "poison", 16))
+
+            # Milieu : cœur.
+            text = self.heart_text(slot)
+            if text is not None:
+                value = d.get("heart")
+                low = value is not None and self.min_heart > 0 and value < self.min_heart
+                col = "error" if low else ("value" if value is not None else "help")
+                font = serif(14, True)
+                p.setFont(font)
+                w = p.fontMetrics().horizontalAdvance(text)
+                x0 = r.center().x() - (w + 18) / 2
+                p.drawPixmap(int(x0), int(r.top() + 27), icons.pixmap("heart", col, 15))
+                p.setPen(C(col))
+                p.drawText(QRectF(x0 + 19, r.top() + 22, w + 4, 24), Qt.AlignLeft | Qt.AlignVCenter,
+                           text)
+
+            # Bas : poison, refus ou perso principal.
+            cap = self.caption(slot)
+            if cap:
+                f = QFont(themes.palette()["body_font"])
+                f.setPointSizeF(7.5)
+                p.setFont(f)
+                p.setPen(C(cap[1]))
+                p.drawText(r.adjusted(4, 0, -4, -4), Qt.AlignHCenter | Qt.AlignBottom, cap[0])
+        p.end()

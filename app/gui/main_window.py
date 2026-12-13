@@ -26,7 +26,7 @@ from app.bot.flames import FLAMES_PATH, Flames
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
-from app.gui.dashboard_widgets import FlameRow
+from app.gui.dashboard_widgets import FlameRow, PartyGrid
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
@@ -74,34 +74,39 @@ TAB_ICONS = ["dashboard", "settings", "recap", "check"]
 
 
 class StatCard(QFrame):
+    """Compteur compact : icône, chiffre, puis libellé et détail empilés."""
+
     def __init__(self, label: str, icon: str | None = None):
         super().__init__()
         self.setObjectName("card")
         row = QHBoxLayout(self)
-        row.setContentsMargins(14, 10, 14, 10)
-        row.setSpacing(12)
+        row.setContentsMargins(12, 6, 12, 6)
+        row.setSpacing(10)
         if icon:
             self.icon = QLabel()
             self.icon.setObjectName("cardIcon")
-            self.icon.setPixmap(icons.pixmap(icon, "title", 26))
-            self.icon.setAlignment(Qt.AlignTop)
-            self.icon.setContentsMargins(0, 6, 0, 0)
+            self.icon.setPixmap(icons.pixmap(icon, "title", 22))
             row.addWidget(self.icon)
+        self.value = QLabel("0")
+        self.value.setObjectName("cardValue")
+        row.addWidget(self.value)
         lay = QVBoxLayout()
         lay.setSpacing(0)
         row.addLayout(lay, 1)
-        self.value = QLabel("0")
-        self.value.setObjectName("cardValue")
         self.label = QLabel(label)
         self.label.setObjectName("cardLabel")
         self.sub = QLabel("")
         self.sub.setObjectName("cardSub")
-        for w in (self.value, self.label, self.sub):
-            lay.addWidget(w)
+        self.sub.hide()                  # sans détail, le libellé reste centré
+        lay.addStretch(1)
+        lay.addWidget(self.label)
+        lay.addWidget(self.sub)
+        lay.addStretch(1)
 
     def set(self, value, sub: str = "") -> None:
         self.value.setText(str(value))
         self.sub.setText(sub)
+        self.sub.setVisible(bool(sub))
 
 
 def format_duration(s: float) -> str:
@@ -153,7 +158,7 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle(tr("app_title") + (" — observation" if observe else ""))
         self.setWindowIcon(app_icon())
-        self.resize(920, 680)
+        self.resize(920, 760)
         self._build()
         self.tray = self._build_tray() if tray and QSystemTrayIcon.isSystemTrayAvailable() else None
 
@@ -260,13 +265,14 @@ class MainWindow(QMainWindow):
         self.flames_label.setAlignment(Qt.AlignHCenter)
         flames_body.addWidget(self.flames_label)
         row.addWidget(flames_card)
-        hearts_card, hearts_body = self._panel("heart", tr("hearts"))
-        self.hearts_label = QLabel()
-        self.hearts_label.setObjectName("panelSub")
-        self.hearts_label.setWordWrap(True)
-        hearts_body.addWidget(self.hearts_label)
-        hearts_body.addStretch(1)
-        row.addWidget(hearts_card, 1)
+        party_card, party_body = self._panel("heart", tr("party"))
+        self.party_grid = PartyGrid()
+        party_body.addWidget(self.party_grid, 0, Qt.AlignHCenter)
+        self.party_label = QLabel()
+        self.party_label.setObjectName("panelSub")
+        self.party_label.setAlignment(Qt.AlignHCenter)
+        party_body.addWidget(self.party_label)
+        row.addWidget(party_card, 1)
         lay.addLayout(row)
 
         head = QHBoxLayout()
@@ -436,6 +442,7 @@ class MainWindow(QMainWindow):
             snap.state = "arret"
         self._show_state(snap, alive)
         self._show_flames(snap if alive else None)
+        self._show_party(snap if alive else None)
         if snap is not None:
             self._show_stats(snap)
             title = should_notify(self.prev, snap)
@@ -508,10 +515,15 @@ class MainWindow(QMainWindow):
         c["stat_poison"].set(s["poison_cures"])
         c["stat_defeats"].set(s["defeats"])
 
-        hearts = s.get("hearts") or {}
-        text = (", ".join(f"{tr('slot', n=k)} = {v}" for k, v in sorted(hearts.items()))
-                if hearts else tr("hearts_none"))
-        self.hearts_label.setText(text)
+
+    def _show_party(self, snap: Snapshot | None) -> None:
+        """Groupe en direct (bot en marche) ; sinon les ouvreurs des réglages."""
+        cfg = self.cfg if snap is not None and self.cfg else self.settings.saved_cfg
+        self.party_grid.set_state(snap.party if snap is not None else {},
+                                  cfg.chest_opener_slots, cfg.opener_min_heart)
+        order = " → ".join(str(n) for n in cfg.chest_opener_slots) or "—"
+        self.party_label.setText(tr("party_sub", order=order, n=cfg.opener_min_heart)
+                                 if cfg.opener_min_heart else tr("party_sub_nocheck", order=order))
 
     def _show_flames(self, snap: Snapshot | None) -> None:
         """Bot en marche : flammes de son état ; sinon, celles de flammes.json
@@ -574,4 +586,4 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def sizeHint(self) -> QSize:  # noqa: N802
-        return QSize(920, 680)
+        return QSize(920, 760)

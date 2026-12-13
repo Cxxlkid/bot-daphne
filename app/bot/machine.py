@@ -134,6 +134,7 @@ class Bot:
         self.wait_kinds: list[str] = []   # attente en cours : "fortitude", "flammes"
         self.cure: Cure | None = None     # soin du poison en cours
         self.cure_rounds = 0              # soins terminés sans que le poison parte
+        self.seen_poisoned: tuple[int, ...] = ()   # dernières cases empoisonnées vues (interface)
         self.cure_only = False            # test : soigner puis s'arrêter, sans bouger
         self.no_opener = False            # plus d'ouvreur : finir le tour sans ouvrir
         self.resume_at: float | None = None   # attente de fortitude : reprise automatique
@@ -308,6 +309,7 @@ class Bot:
         self._click("étage", L.FLOOR_BUTTONS[idx], now)
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
+        self.seen_poisoned = st.poisoned          # seulement pour l'interface
         if not st.poisoned:
             self.cure_rounds = 0                  # le poison est parti
         # `idle` = temps depuis le dernier VRAI mouvement vu sur la minimap.

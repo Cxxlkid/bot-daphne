@@ -125,6 +125,31 @@ class Snapshot:
     resume_at: float | None = None    # attente : reprise prévue (time.time)
     started: float = field(default_factory=time.time)
     error: str = ""                   # arrêt sur une erreur du programme
+    # Groupe, par case (1 à 6), pour l'interface : ce que le bot sait déjà,
+    # rien de plus. Clés possibles : heart (cœur estimé, remontée comprise),
+    # heart_read (dernière lecture), heart_age (s depuis la lecture),
+    # refused_until (time.time), poisoned (True).
+    party: dict = field(default_factory=dict)
+
+
+def party_view(bot: Bot, now: float) -> dict[int, dict]:
+    """État du groupe vu par le bot (lecture seule, horloge du bot `now`)."""
+    wall = time.time()
+    party: dict[int, dict] = {}
+    for slot in range(1, 7):
+        d: dict = {}
+        h = bot.openers.hearts.get(slot)
+        if h is not None:
+            d["heart"] = round(bot.openers.estimate(slot, now))
+            d["heart_read"] = h.value
+            d["heart_age"] = max(0.0, now - h.t)
+        r = bot.openers.refused_until.get(slot)
+        if r is not None and r > now:
+            d["refused_until"] = wall + (r - now)
+        if slot in bot.seen_poisoned:
+            d["poisoned"] = True
+        party[slot] = d
+    return party
 
 
 class BotRunner:
@@ -167,7 +192,7 @@ class BotRunner:
         with self._lock:
             s = self._snap
             return Snapshot(s.state, s.reason, s.manual, dict(s.stats), list(s.flames_back),
-                            s.resume_at, s.started, s.error)
+                            s.resume_at, s.started, s.error, dict(s.party))
 
     # ------------------------------------------------------------------ boucle
     def _handle(self, action: str, t: float, mouse: Mouse) -> None:
@@ -204,7 +229,8 @@ class BotRunner:
             resume_at = time.time() + (bot.resume_at - now)
         snap = Snapshot(state, reason, self._manual and state in ("pause", "arret"),
                         asdict(self.stats), self.flames.recharge_times(time.time()),
-                        resume_at, self._snap.started, self._snap.error)
+                        resume_at, self._snap.started, self._snap.error,
+                        party_view(bot, now))
         with self._lock:
             self._snap = snap
 

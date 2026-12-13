@@ -17,7 +17,7 @@ TEMPLATE = Path(__file__).with_name("theme.qss")
 # Clés communes : fonds (bg, pane, panel, card, card_hi, list_bg, input_bg),
 # filets (line, line_hi, input_border), textes (text, muted, help, title,
 # value), accent (accent, on_accent, slider_from), états (ok, warn, error,
-# info), boutons (btn_*, primary_*), bandeau (banner_*), sélection (sel),
+# info, poison), boutons (btn_*, primary_*), bandeau (banner_*), sélection (sel),
 # polices (title_font, body_font).
 THEMES: dict[str, dict[str, str]] = {
     # Brun-noir chaud, parchemin et or : guide de la communauté + cadres du jeu.
@@ -27,7 +27,7 @@ THEMES: dict[str, dict[str, str]] = {
         "line": "#3d362b", "line_hi": "#8c7651", "input_border": "#4a4235",
         "text": "#e6dfcf", "muted": "#9c9383", "help": "#857d6f", "title": "#d4ad7a",
         "value": "#e9c891", "accent": "#e3952b", "on_accent": "#1a120a", "slider_from": "#8a5a1c",
-        "ok": "#7cc25c", "warn": "#e3a33d", "error": "#d0573f", "info": "#6f9be0",
+        "poison": "#a97bd8", "ok": "#7cc25c", "warn": "#e3a33d", "error": "#d0573f", "info": "#6f9be0",
         "btn_top": "#2d281f", "btn_bot": "#1d1a15", "btn_border": "#5a4f3d", "btn_hover": "#b89a6a",
         "primary_top": "#4a3518", "primary_bot": "#2a1e10", "primary_text": "#f0d39b",
         "primary_border": "#d4ad7a", "banner_bg": "#3a2a14", "banner_border": "#6b4b1f",
@@ -40,7 +40,7 @@ THEMES: dict[str, dict[str, str]] = {
         "line": "#2a3644", "line_hi": "#5d7a96", "input_border": "#33414f",
         "text": "#d9e2ea", "muted": "#8a9aab", "help": "#6f7f90", "title": "#b9d3ea",
         "value": "#eef5fb", "accent": "#7fb6e6", "on_accent": "#0b1520", "slider_from": "#2f5d85",
-        "ok": "#6cc49a", "warn": "#e0b05a", "error": "#d46a6a", "info": "#7fb6e6",
+        "poison": "#b48ce8", "ok": "#6cc49a", "warn": "#e0b05a", "error": "#d46a6a", "info": "#7fb6e6",
         "btn_top": "#1d2631", "btn_bot": "#141b24", "btn_border": "#3b4a5b", "btn_hover": "#8fb0cc",
         "primary_top": "#23415c", "primary_bot": "#162a3d", "primary_text": "#dcefff",
         "primary_border": "#7fb6e6", "banner_bg": "#1c2a38", "banner_border": "#3d5a75",
@@ -53,7 +53,7 @@ THEMES: dict[str, dict[str, str]] = {
         "line": "#30353d", "line_hi": "#59616d", "input_border": "#3a4049",
         "text": "#d8dbe0", "muted": "#8b919a", "help": "#747a83", "title": "#eceef1",
         "value": "#ffffff", "accent": "#f0a030", "on_accent": "#1b1d21", "slider_from": "#b06d10",
-        "ok": "#5fd08a", "warn": "#f2b350", "error": "#e06c6c", "info": "#6fb3f2",
+        "poison": "#b383e6", "ok": "#5fd08a", "warn": "#f2b350", "error": "#e06c6c", "info": "#6fb3f2",
         "btn_top": "#2a2f36", "btn_bot": "#23272d", "btn_border": "#3a4049", "btn_hover": "#7b8490",
         "primary_top": "#f2a93c", "primary_bot": "#e0901f", "primary_text": "#1b1d21",
         "primary_border": "#f2a93c", "banner_bg": "#3a2f1a", "banner_border": "#6b5323",

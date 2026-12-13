@@ -232,3 +232,18 @@ En réserve pour V2–V4 : flamme, cœur, avertissement, fenêtre, appareil phot
 - Même dessin de flamme que l'icône (`icons.flame_paths()`).
 
 Captures : `v2_tableau_<thème>.png` (1 prête, 2 en recharge).
+
+### V3 : groupe en direct (faite)
+
+`PartyGrid` (`app/gui/dashboard_widgets.py`) remplace la ligne « Cœur des ouvreurs » : carte « Groupe », grille 3 × 2 disposée comme dans le jeu.
+
+- **Ouvreurs** : losange numéroté (rang), cœur avec l'icône ♥. Le cœur est **estimé** avec la remontée (+1 toutes les 5 min) : préfixe « ~ » quand la lecture date de plus de 2 min. Rouge sous le cœur minimal. « — » si pas encore lu.
+- **Ouvreur refusé** : losange gris, « refusé → 23:28 » en bas de la carte.
+- **Empoisonné** : carte teintée et filet violets (nouvelle couleur `poison` des thèmes), goutte, « empoisonné ».
+- Case 2 : « perso principal ». Sous la grille : ordre des ouvreurs et cœur minimal.
+- Bot arrêté : ouvreurs des réglages, sans cœurs.
+- **Compagnon mort : pas affiché.** Le mini-jeu de résurrection ne dit pas quelle case est morte ; on n'invente rien. À reprendre si un jour le bot lit l'état « mort » sur la barre des persos.
+
+Côté bot (accord de l'utilisateur, sans changer sa logique) : `Snapshot.party` (`runner.party_view`) publie par case `heart`, `heart_read`, `heart_age`, `refused_until`, `poisoned` ; `Bot.seen_poisoned` garde les dernières cases empoisonnées vues en exploration.
+
+Pour garder de la place aux événements : compteurs **compacts** (icône, chiffre, libellé sur une ligne), fenêtre de 920 × 760. Captures : `v3_tableau_<thème>.png`.

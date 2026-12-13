@@ -1,5 +1,6 @@
-"""Tableau de bord dessiné (V2) : les 3 flammes, prêtes ou en recharge, lues
-depuis le bot en marche ou depuis flammes.json quand il est arrêté."""
+"""Tableau de bord dessiné : les 3 flammes (V2), prêtes ou en recharge, lues
+depuis le bot en marche ou depuis flammes.json quand il est arrêté ; le
+groupe en direct (V3), avec ce que le bot sait de chaque case."""
 from __future__ import annotations
 
 import json
@@ -19,7 +20,12 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from app.bot.config import Config  # noqa: E402
 from app.bot.runner import Snapshot  # noqa: E402
-from app.gui.dashboard_widgets import FlameRow, remaining  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from app.bot.openers import Heart, Openers  # noqa: E402
+from app.bot.runner import party_view  # noqa: E402
+from app.bot.stats import Stats  # noqa: E402
+from app.gui.dashboard_widgets import FlameRow, PartyGrid, remaining  # noqa: E402
 from app.gui.main_window import MainWindow  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
@@ -91,6 +97,57 @@ class TestFlammesDuTableauDeBord(unittest.TestCase):
         w._show_flames(Snapshot(state="marche", flames_back=back))
         self.assertEqual(w.flame_row.cells()[0], None)
         self.assertEqual(w.flame_row.cells()[1:], sorted(back))
+
+
+class TestGroupe(unittest.TestCase):
+    def test_ce_que_le_bot_publie(self):
+        openers = Openers(Config(), Stats())
+        openers.hearts[5] = Heart(40, 1000.0)              # lu il y a 10 min : +2
+        openers.refused_until[6] = 1000.0 + 3600
+        bot = SimpleNamespace(openers=openers, seen_poisoned=(4,))
+        party = party_view(bot, 1600.0)
+        self.assertEqual(sorted(party), [1, 2, 3, 4, 5, 6])
+        self.assertEqual(party[5]["heart"], 42)
+        self.assertEqual(party[5]["heart_read"], 40)
+        self.assertAlmostEqual(party[5]["heart_age"], 600)
+        self.assertTrue(party[4]["poisoned"])
+        self.assertAlmostEqual(party[6]["refused_until"], time.time() + 3000, delta=2)
+        self.assertEqual(party[1], {})
+
+    def test_refus_termine_pas_publie(self):
+        openers = Openers(Config(), Stats())
+        openers.refused_until[6] = 500.0
+        party = party_view(SimpleNamespace(openers=openers, seen_poisoned=()), 1600.0)
+        self.assertNotIn("refused_until", party[6])
+
+    def test_grille(self):
+        g = PartyGrid()
+        g.set_state({5: {"heart": 92, "heart_read": 90, "heart_age": 600},
+                     6: {"heart": 100, "heart_read": 100, "heart_age": 5},
+                     4: {"poisoned": True}, 3: {"refused_until": NOW}},
+                    [5, 6, 3], 30)
+        self.assertEqual(g.heart_text(5), "~92")          # estimation : lecture ancienne
+        self.assertEqual(g.heart_text(6), "100")
+        self.assertEqual(g.heart_text(3), "—")            # ouvreur pas encore lu
+        self.assertIsNone(g.heart_text(1))                # pas ouvreur : cœur pas lu
+        self.assertEqual(g.caption(4)[1], "poison")
+        self.assertEqual(g.caption(3)[1], "muted")
+        self.assertEqual(g.caption(2)[1], "help")         # perso principal
+        self.assertIsNone(g.caption(1))
+        self.assertFalse(g.grab().isNull())
+
+    def test_tableau_de_bord(self):
+        w = MainWindow(load_config=Config, save_config=lambda c: None, manage_placement=False,
+                       tray=False, flames_path=None)
+        w.timer.stop()
+        self.addCleanup(w.deleteLater)
+        w.poll()                                           # bot arrêté : ouvreurs des réglages
+        self.assertEqual(w.party_grid.openers, Config().chest_opener_slots)
+        self.assertIn("→", w.party_label.text())
+        w.cfg = Config(chest_opener_slots=[6])
+        w._show_party(Snapshot(state="marche", party={6: {"heart": 55}}))
+        self.assertEqual(w.party_grid.openers, [6])
+        self.assertEqual(w.party_grid.heart_text(6), "55")
 
 
 if __name__ == "__main__":
