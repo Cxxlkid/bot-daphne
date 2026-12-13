@@ -110,4 +110,14 @@ T = {
     # Défaite : menu « Rise again » / « Accept death » (les deux à la fois).
     "defeat_rise":    Template("defeat_rise",    Box("center", -80, -44, 160, 30)),
     "defeat_accept":  Template("defeat_accept",  Box("center", -85, 32, 170, 30)),
+    # Fenêtre de cible d'un sort (Latumofis…) : « (MP Cost » et « × Close ».
+    "spell_cost":     Template("spell_cost",     Box("center", -58, 166, 88, 24)),
+    "spell_close":    Template("spell_close",    Box("center", -52, 474, 100, 32)),
+    # Fiche d'un perso (clic sur sa carte) : onglet « Skills » de la barre du bas
+    # (même aspect quel que soit l'onglet ouvert) et titre « Spell List ».
+    "sheet_skills":   Template("sheet_skills",   Box("center", -98, 463, 52, 26)),
+    "spell_list":     Template("spell_list",     Box("center", -52, -423, 104, 26)),
+    # Mot « LATUMOFIS » d'un bouton de sort : cherché dans toute la liste
+    # (position variable), voir vision/spells.py.
+    "latumofis":      Template("latumofis",      Box("center", -240, -158, 112, 22)),
 }

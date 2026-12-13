@@ -10,6 +10,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 
 user32 = ctypes.windll.user32
+kernel32 = ctypes.windll.kernel32
 
 DEFAULT_TITLE = "WizardryVariantsDaphne"
 
@@ -150,8 +151,36 @@ def is_foreground(hwnd: int) -> bool:
     return user32.GetForegroundWindow() == hwnd
 
 
-def bring_to_front(hwnd: int) -> None:
+def bring_to_front(hwnd: int) -> bool:
+    """Met le jeu au premier plan ; True si c'est fait.
+
+    Windows refuse SetForegroundWindow à un programme qui n'a pas reçu la
+    dernière action de l'utilisateur (vu le 13/12 : refus au lancement depuis
+    l'appli Claude). Deux contournements classiques, dans l'ordre :
+    1. s'attacher un instant au fil de la fenêtre active ;
+    2. un appui sur Alt (touche seule, sans effet dans le jeu), qui lève le verrou.
+    """
     SW_RESTORE = 9
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, SW_RESTORE)
-    user32.SetForegroundWindow(hwnd)
+    if is_foreground(hwnd):
+        return True
+    for use_alt in (False, True):
+        if use_alt:
+            VK_MENU, KEYUP = 0x12, 0x0002
+            user32.keybd_event(VK_MENU, 0, 0, 0)
+            user32.keybd_event(VK_MENU, 0, KEYUP, 0)
+        fg = user32.GetForegroundWindow()
+        fg_thread = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        me = kernel32.GetCurrentThreadId()
+        attached = bool(fg_thread and fg_thread != me
+                        and user32.AttachThreadInput(me, fg_thread, True))
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                user32.AttachThreadInput(me, fg_thread, False)
+        if is_foreground(hwnd):
+            return True
+    return False

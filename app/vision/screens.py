@@ -13,8 +13,10 @@ from enum import Enum
 import cv2
 import numpy as np
 
-from app.core.layout import DEFEAT_FLAMES, DISARM_BAR, Box
+from app.core.layout import DEFEAT_FLAMES, DISARM_BAR, SPELL_TARGET_ICONS, Box
 from app.vision.disarm_gauge import read_gauge
+from app.vision.spells import find_spell
+from app.vision.status import poisoned_slots
 from app.vision.templates import T, match, roi_at_ref
 
 
@@ -30,6 +32,9 @@ class Screen(str, Enum):
     REWARD = "recompense"
     MAP = "grande_carte"
     DEFEAT = "defaite"
+    CHAR_SHEET = "fiche_perso"
+    SPELL_LIST = "liste_sorts"
+    SPELL_TARGET = "sort_cible"
     UNKNOWN = "inconnu"
 
 
@@ -45,6 +50,8 @@ class ScreenState:
     spd_on: bool | None = None
     auto_on: bool | None = None
     flames: int | None = None        # défaite : flammes allumées
+    poisoned: tuple[int, ...] = ()   # exploration / fenêtre du sort : cases empoisonnées
+    spell_box: Box | None = None     # liste des sorts : LATUMOFIS trouvé ici
 
     def __str__(self) -> str:
         extra = ""
@@ -52,6 +59,10 @@ class ScreenState:
             extra = f" (Spd {'ON' if self.spd_on else 'off'}, Auto {'ON' if self.auto_on else 'off'})"
         elif self.screen == Screen.DEFEAT:
             extra = f" ({self.flames} flamme(s))"
+        elif self.screen == Screen.SPELL_LIST:
+            extra = " (LATUMOFIS visible)" if self.spell_box else ""
+        if self.poisoned:
+            extra += f" (poison : {', '.join(map(str, self.poisoned))})"
         return f"{self.screen.value}{extra}"
 
 
@@ -110,6 +121,16 @@ def classify(frame: np.ndarray) -> ScreenState:
 
     if ok("defeat_rise") and ok("defeat_accept"):
         return ScreenState(Screen.DEFEAT, sc, flames=count_flames(frame))
+    # Soin du poison : fenêtre du sort, puis fiche du perso (liste des sorts ou non).
+    if ok("spell_cost") and ok("spell_close"):
+        return ScreenState(Screen.SPELL_TARGET, sc,
+                           poisoned=tuple(poisoned_slots(frame, SPELL_TARGET_ICONS)))
+    if ok("sheet_skills"):
+        if ok("spell_list"):
+            score, box = find_spell(frame)
+            sc["latumofis"] = round(score, 3)
+            return ScreenState(Screen.SPELL_LIST, sc, spell_box=box)
+        return ScreenState(Screen.CHAR_SHEET, sc)
     if ok("who_title") or ok("who_close") and s("who_title") > 0.5:
         return ScreenState(Screen.WHO_OPENS, sc)
     if ok("chest_open") and ok("chest_nothing"):
@@ -128,7 +149,7 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("no_treasure"):
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
-        return ScreenState(Screen.EXPLORATION, sc)
+        return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)))
     if ok("map_close") and ok("map_floors"):
         return ScreenState(Screen.MAP, sc)
     return ScreenState(Screen.UNKNOWN, sc)

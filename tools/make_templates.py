@@ -46,6 +46,11 @@ SOURCES = {
     "map_floors": ROOT / "captures/watch/2026-12-12_204000/204020_inconnu.jpg",
     "defeat_rise": REF / "23_defaite_menu.webp",
     "defeat_accept": REF / "23_defaite_menu.webp",
+    "spell_cost": REF / "25_sort_cible_empoisonne.webp",
+    "spell_close": REF / "25_sort_cible_empoisonne.webp",
+    "sheet_skills": S1 / "00097_screen.jpg",
+    "spell_list": S1 / "00097_screen.jpg",
+    "latumofis": S1 / "00099_screen.jpg",
 }
 
 

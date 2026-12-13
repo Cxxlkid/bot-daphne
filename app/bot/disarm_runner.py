@@ -195,9 +195,13 @@ def run_disarm(cap: GameCapture, mouse: Mouse, cfg: Config, calib: Calibration,
                     clicks.append(info)
                     observe_done = True
                     continue
-                if cfg.pause_on_mouse_move and mouse.user_moved():
-                    outcome = "souris_bougee"
-                    break
+                if mouse.user_moved():
+                    if cfg.pause_on_mouse_move:
+                        outcome = "souris_bougee"
+                        break
+                    # Souris déplacée (chat, petit geste) : on la remet sur Disarm.
+                    mouse.move(bx, by)
+                    log.info("  mini-jeu : souris déplacée, remise sur le bouton avant le clic")
                 if offset_ms:
                     target = now + offset_ms / 1000
                     while time.perf_counter() < target:

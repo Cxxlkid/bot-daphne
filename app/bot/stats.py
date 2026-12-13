@@ -26,6 +26,7 @@ class Stats:
     chests_skipped: int = 0         # coffres laissés fermés (« Do nothing », pas d'ouvreur)
     heart_wait_min: float = 0.0     # minutes passées à attendre que le cœur remonte
     defeats: int = 0
+    poison_cures: int = 0           # persos soignés du poison (LATUMOFIS)
     flames_used: list[str] = field(default_factory=list)       # heure de chaque Rise again
     flame_wait_min: float = 0.0     # minutes passées à attendre le retour d'une flamme
     stop_reason: str = ""

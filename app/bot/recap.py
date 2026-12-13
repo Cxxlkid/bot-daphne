@@ -71,9 +71,13 @@ def build(stats: Stats, flames: Flames | None, now: float | None = None,
     L.append(f"   réussis au 2e essai  : {stats.disarm_ok_second}")
     L.append(f"   ratés (piège)        : {stats.disarm_traps}")
     L.append(f"   taux de réussite     : {_pct(ok, disarms)}")
+    if stats.chests > disarms:
+        L.append(f"   sans mini-jeu (pas de piège, ouverts seuls) : {stats.chests - disarms}")
     if stats.chests_skipped or stats.runs_without_opener:
         L.append(f"Coffres laissés fermés (pas d'ouvreur assez en forme) : {stats.chests_skipped}"
                  f", tours finis sans ouvrir : {stats.runs_without_opener}")
+    if stats.poison_cures:
+        L.append(f"Poison soigné : {stats.poison_cures} fois (LATUMOFIS)")
     if stats.hearts:
         L.append("Cœur des ouvreurs (dernière lecture) : "
                  + ", ".join(f"case {k} = {v}" for k, v in sorted(stats.hearts.items())))

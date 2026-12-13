@@ -15,6 +15,7 @@ import argparse
 import logging
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 import cv2
@@ -45,6 +46,7 @@ from app.vision.screens import Screen, classify  # noqa: E402
 LOOP_S = 0.1
 STATUS_EVERY_S = 60.0
 WINDOW_CHECK_S = 5.0
+FOREGROUND_RETRY_S = 2.0
 
 log = logging.getLogger("bot")
 
@@ -81,6 +83,15 @@ class GameActuator:
         log.info("  clic « %s »", name)
         self.mouse.click(x, y)
 
+    def scroll(self, name: str, box: Box, notches: int) -> None:
+        w, h = self.cap.size
+        x, y = box.center_px(w, h)
+        if self.observe:
+            log.info("  (observation) molette « %s » %+d", name, notches)
+            return
+        log.info("  molette « %s » %+d", name, notches)
+        self.mouse.wheel(x, y, notches)
+
     def key(self, name: str) -> None:
         if self.observe:
             log.info("  (observation) touche %s", name)
@@ -95,6 +106,8 @@ def main() -> None:
                     help="aucun clic, aucune touche : le bot note ce qu'il ferait")
     ap.add_argument("--tours", type=int, default=None,
                     help="s'arrêter après ce nombre de tours (remplace config.json)")
+    ap.add_argument("--soin", action="store_true",
+                    help="test : soigner le poison puis s'arrêter, sans déplacer le groupe")
     args = ap.parse_args()
     observe = args.observation
 
@@ -122,7 +135,9 @@ def main() -> None:
         if last_frame is None or not cfg.debug_save_screens:
             return
         incidents.mkdir(parents=True, exist_ok=True)
-        safe = "".join(ch if ch.isalnum() else "_" for ch in reason)[:40]
+        # Nom sans accents : OpenCV écrit mal les noms non ASCII sous Windows.
+        ascii_reason = unicodedata.normalize("NFKD", reason).encode("ascii", "ignore").decode()
+        safe = "".join(ch if ch.isalnum() else "_" for ch in ascii_reason).strip("_")[:40]
         path = incidents / f"{time.strftime('%Y%m%d_%H%M%S')}_{safe}.jpg"
         cv2.imwrite(str(path), last_frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
         log.info("  capture enregistrée : %s", path.name)
@@ -138,6 +153,7 @@ def main() -> None:
     now = time.perf_counter()
     bot = Bot(cfg, act, stats, disarm, save_incident, motion.reset, now, read_hearts=hearts,
               flames=flames)
+    bot.cure_only = args.soin
     recap_path = log_dir / "recap.txt"
 
     w, h = cap.size
@@ -159,7 +175,8 @@ def main() -> None:
     if cfg.stop_after_runs:
         log.info("Arrêt prévu après %d tour(s).", cfg.stop_after_runs)
     if not observe:
-        bring_to_front(cap.window.hwnd)
+        if not bring_to_front(cap.window.hwnd):
+            log.warning("Windows refuse de mettre le jeu devant : clique une fois dans le jeu.")
         for i in (3, 2, 1):
             log.info("Départ dans %d s… (lâche la souris)", i)
             time.sleep(1)
@@ -173,6 +190,11 @@ def main() -> None:
     last_sample_t = 0.0
 
     last_status = last_window_check = time.perf_counter()
+    # Jeu passé derrière une autre fenêtre : le bot ne clique plus et le remet
+    # devant toutes les FOREGROUND_RETRY_S. Ce n'est pas une pause (seules
+    # F8 / F9 en font une) : il repart tout seul dès que le jeu est devant.
+    background_since: float | None = None
+    last_fg_try = 0.0
     try:
         while not bot.stopped:
             t_loop = time.perf_counter()
@@ -203,7 +225,23 @@ def main() -> None:
                     mouse.last_set = None
                     bot.pause("souris bougée", t_loop, capture=False)
                 elif not is_foreground(cap.window.hwnd):
-                    bot.pause("le jeu n'est plus au premier plan", t_loop, capture=False)
+                    if background_since is None:
+                        background_since = t_loop
+                        log.warning("Le jeu n'est plus au premier plan : je le remets devant "
+                                    "(F8 = pause si tu veux utiliser le PC).")
+                        stats.error("jeu passé derrière une autre fenêtre")
+                    if t_loop - last_fg_try >= FOREGROUND_RETRY_S:
+                        last_fg_try = t_loop
+                        bring_to_front(cap.window.hwnd)
+                    if not is_foreground(cap.window.hwnd):
+                        time.sleep(LOOP_S)
+                        continue
+                if background_since is not None and is_foreground(cap.window.hwnd):
+                    log.info("Jeu de nouveau au premier plan (après %.0f s).",
+                             t_loop - background_since)
+                    background_since = None
+                    mouse.last_set = None
+                    bot.refresh(t_loop)
 
             frame = cap.grab()
             if frame is None:

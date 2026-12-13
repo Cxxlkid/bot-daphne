@@ -38,12 +38,19 @@ class Config:
     # le tour puis attend à la sélection d'étage qu'une flamme revienne.
     flame_recharge_h: float = 3.0
     flames_before_wait: int = 2
+    # Poison (voir CONCEPTION « Poison ») : soigner avec LATUMOFIS niveau 1,
+    # hors combat. Healers dans l'ordre (2 = perso principal, en haut au
+    # milieu) : si l'un n'a plus de MP (ou pas le sort), on passe au suivant.
+    cure_poison: bool = True
+    healer_slots: list[int] = field(default_factory=lambda: [2])
     reward_click_interval_s: float = 0.5
     idle_detect_s: float = 3.0              # immobile depuis X s = relancer le déplacement
     max_battle_duration_s: float = 300.0
     stop_after_runs: int = 0                # 0 = jamais
     stop_after_minutes: float = 0.0         # 0 = jamais
-    pause_on_mouse_move: bool = True
+    # Pause si la souris bouge : désactivé (13/12, un chat ou un petit geste
+    # arrêtait le bot). Seules F8 / F9 mettent en pause ou arrêtent.
+    pause_on_mouse_move: bool = False
     hotkeys: dict[str, str] = field(default_factory=lambda: {"start_pause": "F8", "stop": "F9"})
     debug_save_screens: bool = True
     # Mini-jeu de désamorçage.
@@ -83,6 +90,12 @@ class Config:
             errors.append("flame_recharge_h doit être positif")
         if not 1 <= self.flames_before_wait <= 2:
             errors.append("flames_before_wait : 1 ou 2 (jamais 3 : la dernière flamme reste en réserve)")
+        if self.cure_poison and not self.healer_slots:
+            errors.append("healer_slots est vide")
+        if any(s not in range(1, 7) for s in self.healer_slots):
+            errors.append("healer_slots : cases de 1 à 6 uniquement")
+        if len(set(self.healer_slots)) != len(self.healer_slots):
+            errors.append("healer_slots : une case en double")
         if self.when_no_opener not in ("wait", "stop"):
             errors.append('when_no_opener : "wait" ou "stop"')
         return errors

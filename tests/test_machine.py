@@ -35,6 +35,9 @@ class FakeActuator:
     def key(self, name):
         self.actions.append((self.now, f"touche {name}"))
 
+    def scroll(self, name, box, notches):
+        self.actions.append((self.now, f"molette {notches:+d}"))
+
     def names(self):
         return [n for _, n in self.actions]
 
@@ -75,7 +78,8 @@ class Sim:
 
     def run(self, screen: Screen, seconds: float, moving: bool = False, **flags):
         st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"),
-                         flames=flags.get("flames"))
+                         flames=flags.get("flames"), poisoned=tuple(flags.get("poisoned", ())),
+                         spell_box=flags.get("spell_box"))
         end = self.t + seconds
         while self.t < end - 1e-9:
             if moving:
@@ -149,18 +153,27 @@ class TestCombat(unittest.TestCase):
         self.assertEqual(s.act.names(), ["Spd", "Auto"])
         self.assertEqual(s.stats.battles, 1)
 
-    def test_spd_sans_effet_pause(self):
+    def test_auto_sans_effet_pas_de_pause(self):
+        # Vu le 13/12 : en embuscade, le jeu ignore Auto tant que l'ennemi agit.
         s = Sim()
-        s.run(Screen.BATTLE, 10, spd=False, auto=False)
-        self.assertEqual(s.act.names().count("Spd"), 3)
-        self.assertIn("Spd", s.bot.paused)
+        s.run(Screen.BATTLE, 20, spd=True, auto=False)
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual(s.act.names().count("Auto"), 10)     # toutes les 2 s
+        s.run(Screen.BATTLE, 5, spd=True, auto=True)
+        self.assertEqual(s.act.names().count("Auto"), 10)
+
+    def test_combat_bloque_pause_quand_meme(self):
+        s = Sim(Config(max_battle_duration_s=30))
+        s.run(Screen.BATTLE, 32, spd=True, auto=False)
+        self.assertIn("combat", s.bot.paused)
 
     def test_clignotement_ne_remet_pas_les_compteurs(self):
         s = Sim()
         for _ in range(5):
             s.run(Screen.BATTLE, 1.6, spd=False, auto=False)
             s.run(Screen.UNKNOWN, 0.5)
-        self.assertLessEqual(s.act.names().count("Spd"), 3)
+        times = [t for t, n in s.act.actions if n == "Spd"]
+        self.assertTrue(all(b - a >= 2.0 - 1e-6 for a, b in zip(times, times[1:])), times)
 
     def test_combats_rapproches_comptes(self):
         # Vu en jeu : combat, exploration 3 s, chargement, combat (moins de 10 s).
@@ -213,6 +226,13 @@ class TestGardeFous(unittest.TestCase):
         s.run(Screen.CHEST_PROMPT, 8)
         self.assertEqual(s.act.names().count("Open"), 3)
         self.assertIn("Open", s.bot.paused)
+
+    def test_retour_au_premier_plan(self):
+        s = Sim()
+        s.run(Screen.UNKNOWN, 10)
+        s.bot.refresh(s.t)                       # jeu de nouveau devant après un moment
+        s.run(Screen.UNKNOWN, 10)
+        self.assertIsNone(s.bot.paused)          # le chrono de l'écran inconnu repart de zéro
 
     def test_pause_puis_reprise(self):
         s = Sim()
@@ -298,6 +318,17 @@ class TestOuvreurs(unittest.TestCase):
         s.uncertain = True
         self.chest(s)
         self.assertIn("coeur douteux", s.incidents)
+        self.assertIn("ouvreur 5", s.act.names())
+
+    def test_coeur_douteux_pendant_l_animation_seulement(self):
+        # Vu le 13/12 : une capture « cœur douteux » à chaque coffre, alors que la
+        # lecture stable était sûre (images de la fenêtre en train de s'ouvrir).
+        s = Sim(hearts={5: 90, 6: 100})
+        s.uncertain = True
+        s.run(Screen.WHO_OPENS, 0.4)
+        s.uncertain = False
+        s.run(Screen.WHO_OPENS, 1.2)
+        self.assertNotIn("coeur douteux", s.incidents)
         self.assertIn("ouvreur 5", s.act.names())
 
     def test_coeur_illisible_pause(self):

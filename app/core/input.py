@@ -20,6 +20,8 @@ INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_WHEEL = 0x0800
+WHEEL_DELTA = 120
 MOUSEEVENTF_ABSOLUTE = 0x8000
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 KEYEVENTF_KEYUP = 0x0002
@@ -134,6 +136,13 @@ class Mouse:
         appel SendInput) : délai le plus court et le plus régulier possible,
         pour le mini-jeu. La souris doit déjà être sur le bouton."""
         _send(_mouse(MOUSEEVENTF_LEFTDOWN), _mouse(MOUSEEVENTF_LEFTUP))
+
+    def wheel(self, x: float, y: float, notches: int) -> None:
+        """Molette au point (x, y) : notches > 0 vers le haut, < 0 vers le bas."""
+        self.move(x, y)
+        time.sleep(0.02)
+        data = (notches * WHEEL_DELTA) & 0xFFFFFFFF
+        _send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, data, MOUSEEVENTF_WHEEL, 0, 0))))
 
     def user_moved(self, tolerance: int = 8) -> bool:
         """True si la souris a été déplacée par quelqu'un d'autre que le bot."""

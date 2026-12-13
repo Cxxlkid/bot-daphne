@@ -201,7 +201,9 @@ Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteur
 | Fenêtre du jeu perdue / minimisée | pause, attente de son retour |
 | Délai d'un état dépassé | nouvel essai limité, puis pause |
 | Défaite (équipe vaincue) | « Rise again » contre une flamme, avec des limites de sécurité, voir §9 « Défaite » |
-| Toucher la souris pendant que le bot tourne | **pause automatique** (le bot détecte que le curseur a bougé sans lui) |
+| Toucher la souris pendant que le bot tourne | **plus de pause** (décision du 13/12 : un chat ou un petit geste arrêtait le bot). Seules F8 / F9 mettent en pause ou arrêtent. Au mini-jeu, la souris est remise sur « Disarm » juste avant le clic si elle a bougé. Réglage `pause_on_mouse_move` (désactivé) |
+| Jeu passé derrière une autre fenêtre | pas de pause : le bot ne clique plus et remet le jeu devant toutes les 2 s, puis repart d'un écran frais. Au lancement, il force le premier plan (Windows le refusait depuis l'appli Claude) |
+| Spd / Auto sans effet en combat | nouvel essai toutes les 2 s jusqu'à la fin du combat, sans pause : en embuscade, le jeu ignore Auto tant que l'ennemi agit (vu le 13/12). Garde-fou : durée max du combat |
 | Grande carte ouverte par erreur | un clic sur la **minimap** elle-même (juste au-dessus des 4 icônes) ouvre la carte plein écran. Le bot la reconnaît (titre de l'étage + « Close ») et la ferme (« Close » ou Échap), puis reprend |
 | F9 | arrêt immédiat |
 
@@ -424,7 +426,9 @@ Tours terminés, coffres ouverts (carte / drop), désamorçages réussis / raté
   - étapes C et D faites le 12/12 : observation en jeu, puis un 1er tour réel sur B1F (4 coffres, 3 mini-jeux sur 3 réussis du 1er coup, aucune pause) ;
   - étape E codée : cœur des ouvreurs, refus d'un ouvreur, fin de tour et attente de fortitude ; 32 tests ; validée en jeu ;
   - 13/12 : **défaite** (Rise again, flammes, §9 « Défaite ») et **récap utilisateur** (§6.5) ; 55 tests ;
-  - reste à faire : F (1 h de boucle, `stop_after_minutes: 60`).
+  - 13/12, séance F de 22 min (arrêtée à la main, jugée suffisante) : 4 tours, 21 combats, 19 coffres, 14 mini-jeux sur 14 réussis du 1er coup. Corrigé ensuite : Auto en embuscade, fausses alertes « cœur douteux » (le doute n'est jugé que sur la lecture stable), noms de captures sans accents, premier plan, plus de pause sur mouvement de souris ;
+  - 13/12 : **poison** codé (§9 « Poison ») ; 70 tests ;
+  - reste à faire : une séance longue, puis l'interface (phase 5).
 - `tools/watch.py` : affiche en direct l'écran reconnu, sans jamais cliquer. Les écrans « inconnu » de plus d'1 s sont enregistrés dans `captures/watch/`.
   - **Validé en direct le 12/12** (2560×1440, 7 min de jeu) : tous les écrans du cycle sont reconnus, y compris l'état de Spd et Auto.
   - Les « inconnu » sont tous expliqués : fondus, fin de combat qui enchaîne seule, coffre non piégé qui s'ouvre seul, et grande carte ouverte à la main.
@@ -532,6 +536,29 @@ Rare, mais possible : un monstre peut prendre l'équipe en embuscade et tuer le 
    - menu avec **1 seule flamme allumée** (flammes utilisées hors du bot) : même pause ;
    - réglages : `flame_recharge_h` (3), `flames_before_wait` (2 ; 1 possible, jamais 3).
 6. **Pas encore vu en vrai** : l'aspect d'une flamme éteinte (tout ce qui n'est pas jaune-vert vif compte comme éteint, ce qui va dans le sens de la prudence) et le mode de recharge exact (une flamme à la fois ou chacune son compteur : la règle « 3 h après la 1re » marche dans les deux cas). Chaque défaite enregistre une capture pour vérifier.
+
+### Poison (demande du 13/12)
+
+Rare, mais un monstre peut empoisonner un perso. Seul le poison est à gérer (pas d'autre altération sur ces étages, d'après l'utilisateur). Le combat auto ne le soigne pas : le bot le fait en exploration, avec **LATUMOFIS**.
+
+1. **Repérage** : un perso empoisonné a des **bulles violettes** en haut à droite de sa carte, dans la barre du bas, à la place du cœur (icône + nombre, NoalshaDesu le 12/12) ou du nombre (icône seule, kawarimono le 13/12). On compte les pixels violets dans la zone cœur + nombre de chaque carte (`app/vision/status.py`). Résultat : 184 et 273 pixels sur les 2 cas réels, 30 au plus sur les 205 autres écrans d'exploration et de combat, alerte à 60.
+2. **Quand** : en exploration, groupe arrêté, avant de relancer un déplacement. Jamais en combat.
+3. **Soin**, chaque étape vérifiée à l'écran (séquence faite à la main le 12/12, n° 92 à 107 de la séance `20261212_165054`, entièrement reconnue) :
+   1. clic sur la carte du **healer** : le 1er de la liste `healer_slots` (comme les ouvreurs ; 2 par défaut = perso principal, en haut au milieu ; réglé à [2, 3] : kawarimono puis Kevinius-San) ; la fiche s'ouvre sur l'onglet Stats (écran `CHAR_SHEET`, onglet « Skills » reconnu) ;
+   2. clic sur l'onglet **Spells** (écran `SPELL_LIST`, titre « Spell List ») ;
+   3. recherche du mot **LATUMOFIS** dans la liste et les Favoris. La liste s'ouvre en **bas** et LATUMOFIS est tout en **haut** chez kawarimono (test du 13/12 : 1 cran ≈ ¼ de ligne). S'il n'est pas visible : molette vers le haut, 2 crans toutes les 0,6 s, jusqu'à 80 crans, puis vers le bas ; pause après 160 crans. **Niveau 1 seulement** (demande du 13/12, même si un niveau plus haut existe) : une entrée suivie de « LvN » est écartée (texte clair juste à droite du mot : 0 pixel pour LATUMOFIS seul, 62 à 69 pour « LATUMOFIS Lv3 ») ;
+   4. clic sur le sort : fenêtre de cible (écran `SPELL_TARGET`, « (MP Cost » + « Close »), qui montre aussi les icônes de poison ;
+   5. clic sur **chaque** perso empoisonné, l'un après l'autre (la fenêtre reste ouverte après un sort), vérification 2,5 s après ;
+   6. plus personne d'empoisonné : **Échap** (retour à la liste), **Échap** (retour à l'exploration), et le tour reprend.
+4. **Sécurités** :
+   - **healer suivant** (Échap jusqu'à l'exploration, puis sa carte) si le healer ne peut pas soigner : perso toujours empoisonné après 2 sorts, LATUMOFIS cliqué 2 fois sans fenêtre de cible (sort grisé, MP insuffisants), ou LATUMOFIS niveau 1 introuvable. Chaque abandon est noté dans les problèmes du récap ;
+   - plus de healer dans la liste : pause ;
+   - soin complet de plus de 150 s : pause ;
+   - poison toujours là après 2 soins complets : pause ;
+   - une fiche de perso ouverte hors soin est refermée (Échap).
+5. **Récap** : « Poison soigné : N fois ». Une capture est enregistrée à chaque poison repéré.
+6. **Réglages** : `cure_poison` (activé), `healer_slots` (liste, dans l'ordre).
+7. **Testé en jeu le 13/12** (`run_bot.py --soin` : soigne puis s'arrête sans bouger) : 1er essai, pause « introuvable » (on descendait d'abord, et pas assez loin) ; 2e essai après correction, kawarimono soigné en 17 s. Pas encore vus en vrai : le passage au healer suivant, un sort grisé faute de MP.
 
 ## 10. Questions encore ouvertes
 

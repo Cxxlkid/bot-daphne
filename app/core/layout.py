@@ -93,6 +93,42 @@ DEFEAT_RISE = Box("center", -120, -46, 240, 34)
 # Bande des flammes au-dessus du menu (3 flammes jaune-vert quand tout est rechargé).
 DEFEAT_FLAMES = Box("top_center", -200, 15, 400, 90)
 
+# Barre des persos en bas de l'écran (exploration et combat, même place) :
+# cartes 3×2 numérotées comme « Who will open it? » (1 2 3 / 4 5 6).
+# Mesuré le 13/12 sur une capture de combat 2560×1440 (kawarimono empoisonné).
+_HUD_X = (-200, -6, 188)     # centre horizontal de chaque colonne (pas de 194 px)
+_HUD_Y = (-195, -74)         # centre vertical de chaque rangée (pas de 121 px)
+HUD_CARDS = {
+    1 + col + 3 * row: Box("bottom_center", _HUD_X[col] - 85, _HUD_Y[row] - 50, 170, 100)
+    for row in range(2) for col in range(3)
+}
+# Icône d'altération (poison : bulles violettes), en haut à droite de la carte :
+# à la place du cœur (NoalshaDesu, 12/12 : icône + « 83 ») ou du nombre
+# (kawarimono, 13/12 : icône seule). La zone couvre donc cœur + nombre. Elle
+# s'arrête 16 px avant l'icône de classe de la carte voisine (violette chez Kyara-Meru).
+STATUS_ICONS = {
+    1 + col + 3 * row: Box("bottom_center", 30 + 194 * (col - 1), -242 + 121 * row, 60, 30)
+    for row in range(2) for col in range(3)
+}
+
+# Fiche d'un perso (clic sur sa carte en bas) : onglet « Spells », et zone où
+# chercher un sort (liste + Favoris). Mesuré sur la séance du 12/12 (n° 97/99).
+SHEET_SPELLS_TAB = Box("center", -10, 462, 76, 30)
+SPELL_SEARCH = Box("center", -300, -395, 600, 790)
+SPELL_SCROLL_AT = Box("center", -20, -150, 40, 40)   # souris posée ici pour la molette
+# Fenêtre de cible du sort : cartes des 6 persos (même grille 1 2 3 / 4 5 6)
+# et icône d'altération de chacune (mesuré sur docs/reference-screens/25).
+_POP_X = (-180, 2, 187)
+_POP_Y = (260, 390)
+SPELL_TARGETS = {
+    1 + col + 3 * row: Box("center", _POP_X[col] - 50, _POP_Y[row] - 20, 100, 40)
+    for row in range(2) for col in range(3)
+}
+SPELL_TARGET_ICONS = {
+    1 + col + 3 * row: Box("center", _POP_X[col] + 35, _POP_Y[row] - 44, 60, 30)
+    for row in range(2) for col in range(3)
+}
+
 # Combat : boutons Spd et Auto (mêmes zones que la lecture de leur couleur).
 BATTLE_SPD = Box("center", -295, 155, 40, 48)
 BATTLE_AUTO = Box("center", 250, 155, 44, 48)

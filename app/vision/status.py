@@ -1,0 +1,31 @@
+"""Altérations des persos (poison) lues sur la barre des persos en bas de
+l'écran (exploration ou combat).
+
+Un perso empoisonné montre des bulles violettes à la place de son cœur, en
+haut à droite de sa carte (captures du 13/12). On compte les pixels
+violets dans cette petite zone (layout.STATUS_ICONS).
+"""
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from app.core import layout as L
+from app.vision.templates import roi_at_ref
+
+POISON_MIN_PX = 60           # pixels violets (échelle 1080p) : icône ~130–170, carte normale < 25
+
+
+def purple_px(frame: np.ndarray, slot: int, boxes: dict | None = None) -> int:
+    roi = roi_at_ref(frame, (boxes or L.STATUS_ICONS)[slot])
+    if not roi.size:
+        return 0
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    m = (hsv[..., 0] >= 120) & (hsv[..., 0] <= 165) & (hsv[..., 1] > 50) & (hsv[..., 2] > 80)
+    return int(m.sum())
+
+
+def poisoned_slots(frame: np.ndarray, boxes: dict | None = None) -> list[int]:
+    """Cases (1 à 6) des persos empoisonnés. `boxes` : zones des icônes
+    (par défaut la barre du bas ; L.SPELL_TARGET_ICONS pour la fenêtre d'un sort)."""
+    return [s for s in range(1, 7) if purple_px(frame, s, boxes) >= POISON_MIN_PX]

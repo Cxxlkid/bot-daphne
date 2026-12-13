@@ -14,12 +14,17 @@
   "opener_refused_cooldown_min": 60.0,
   "flame_recharge_h": 3.0,
   "flames_before_wait": 2,
+  "cure_poison": true,
+  "healer_slots": [
+    2,
+    3
+  ],
   "reward_click_interval_s": 0.5,
   "idle_detect_s": 3.0,
   "max_battle_duration_s": 300.0,
   "stop_after_runs": 0,
   "stop_after_minutes": 0.0,
-  "pause_on_mouse_move": true,
+  "pause_on_mouse_move": false,
   "hotkeys": {
     "start_pause": "F8",
     "stop": "F9"

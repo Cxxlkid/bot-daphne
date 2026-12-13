@@ -27,7 +27,9 @@ DEBOUNCE_S = 0.3             # un écran doit être stable ce temps avant d'agir
 RETRY_S = 2.0                # délai minimal entre deux clics identiques
 MAX_SAME_CLICKS = 3          # clics sans effet sur un même écran avant la pause
 FLOOR_RETRY_S = 15.0         # sélection d'étage : nouvel essai si rien ne se passe
-BATTLE_BUTTON_RETRY_S = 1.5  # Spd / Auto : vérifier avant de recliquer
+BATTLE_BUTTON_RETRY_S = 2.0  # Spd / Auto : vérifier avant de recliquer. Pas de limite de
+                             # clics : en embuscade, le jeu ignore Auto tant que l'ennemi agit
+                             # (vu le 13/12) ; le garde-fou est la durée max du combat.
 NEW_BATTLE_GAP_S = 10.0      # combat revu après ce délai = nouveau combat
 MAX_NAV_CLICKS = 5           # clics coffre / sortie sans mouvement avant la pause
 MOVING_IDLE_S = 1.0          # immobile depuis moins que ça = le groupe bouge
@@ -42,12 +44,44 @@ HEART_READ_TIMEOUT_S = 5.0   # cœurs illisibles plus longtemps : pause
 WAIT_LOG_S = 60.0            # attente (fortitude, flammes) : un point dans le journal par minute
 MAX_HEART_DROP = 15          # baisse plus forte entre deux coffres = lecture invraisemblable (un piège coûte 6–7)
 
+# Poison (voir CONCEPTION « Poison »).
+CURE_CHECK_S = 2.5           # après le clic sur un perso : l'icône met un instant à partir
+CURE_MAX_TRIES = 2           # clics sur un même perso avant la pause (MP du healer ?)
+CURE_MAX_S = 150.0           # soin complet (fiche → sort → cible → retour) au-delà : pause
+CURE_MAX_ROUNDS = 2          # soins faits mais toujours empoisonné en exploration : pause
+# Liste des sorts : elle s'ouvre en BAS, et LATUMOFIS est tout en haut chez
+# kawarimono (test du 13/12 : 20 crans n'ont remonté que ~5 lignes). On
+# remonte donc d'abord, 2 crans à la fois, puis on redescend.
+SPELL_NO_TARGET_S = 2.0      # LATUMOFIS cliqué, pas de fenêtre de cible après… : on reclique
+SPELL_MAX_CLICKS = 2         # …puis healer suivant (sort grisé : plus assez de MP)
+SCROLL_EVERY_S = 0.6         # un coup de molette toutes les… (le temps de voir)
+SCROLL_NOTCHES = 2           # crans par coup
+SCROLL_UP_STEPS = 40         # coups vers le haut (80 crans) avant de redescendre
+SCROLL_TOTAL_STEPS = 80      # coups au total avant d'abandonner (pause)
+ESC_EVERY_S = 1.5
+
 CHEST, EXIT = "COFFRE", "SORTIE"
 
 
 class Actuator(Protocol):
     def click(self, name: str, box: Box) -> None: ...
     def key(self, name: str) -> None: ...
+    def scroll(self, name: str, box: Box, notches: int) -> None: ...
+
+
+@dataclass
+class Cure:
+    """Soin du poison en cours."""
+    started: float
+    seen: tuple[int, ...]                 # cases empoisonnées vues en exploration
+    done: bool = False                    # plus personne d'empoisonné dans la fenêtre du sort
+    cured: set[int] = field(default_factory=set)
+    target_clicks: dict[int, int] = field(default_factory=dict)
+    scrolls: int = 0
+    healer_pos: int = 0                   # rang dans cfg.healer_slots
+    spell_clicks: int = 0                 # clics sur LATUMOFIS sans fenêtre de cible
+    leaving: bool = False                 # on ferme la fiche pour changer de healer
+    tried: list[str] = field(default_factory=list)   # healers abandonnés (et pourquoi)
 
 
 @dataclass
@@ -93,6 +127,9 @@ class Bot:
         self._last_defeat_flames: int | None = None
         self._defeat_ack = False          # F8 après une pause « défaite » : Rise again quand même
         self.wait_kinds: list[str] = []   # attente en cours : "fortitude", "flammes"
+        self.cure: Cure | None = None     # soin du poison en cours
+        self.cure_rounds = 0              # soins terminés sans que le poison parte
+        self.cure_only = False            # test : soigner puis s'arrêter, sans bouger
         self.no_opener = False            # plus d'ouvreur : finir le tour sans ouvrir
         self.resume_at: float | None = None   # attente de fortitude : reprise automatique
         self._wait_start: float | None = None
@@ -134,6 +171,12 @@ class Bot:
         self.paused = None
         objective = self.m.objective
         self.m = Memory(objective=objective)   # repart de zéro, sauf l'objectif
+        self.motion_reset(now)
+
+    def refresh(self, now: float) -> None:
+        """Repartir d'un écran frais (le jeu revient au premier plan) sans
+        toucher à la pause ni aux attentes."""
+        self.m = Memory(objective=self.m.objective)
         self.motion_reset(now)
 
     def stop(self, reason: str) -> None:
@@ -192,6 +235,10 @@ class Bot:
         if now - self.m.raw_since < DEBOUNCE_S:
             return
 
+        if self.cure and now - self.cure.started > CURE_MAX_S:
+            self.pause(f"soin du poison pas terminé en {CURE_MAX_S:.0f} s", now)
+            self.cure = None
+            return
         if st.screen != self.m.screen:
             self._enter(st.screen, now)
             if self.stopped:          # arrêt décidé en entrant (N tours faits)
@@ -209,6 +256,8 @@ class Bot:
             # Le combat est fini (exploration, coffre…) : le prochain sera un
             # nouveau combat, même s'il arrive quelques secondes après.
             self.m.last_battle_seen = -1e9
+        if screen == Screen.EXPLORATION and self.cure is not None:
+            self._end_cure()
         if screen == Screen.EXPLORATION:
             self.m.floor_clicks = 0
             self.motion_reset(now)
@@ -248,6 +297,8 @@ class Bot:
         self._click("étage", L.FLOOR_BUTTONS[idx], now)
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
+        if not st.poisoned:
+            self.cure_rounds = 0                  # le poison est parti
         # `idle` = temps depuis le dernier VRAI mouvement vu sur la minimap.
         if idle < MOVING_IDLE_S:
             self.m.nav_clicks = 0                 # le groupe bouge
@@ -255,6 +306,13 @@ class Bot:
         # dernier clic au plus tôt (le groupe met un instant à démarrer).
         waited = min(idle, now - self.m.screen_since, self._since_click("déplacement", now))
         if waited < self.cfg.idle_detect_s:
+            return
+        if st.poisoned and self.cfg.cure_poison:
+            self._start_cure(now, st)
+            return
+        if self.cure_only:
+            self.stop("soin seul : plus de poison" if self.stats.poison_cures
+                      else "soin seul : aucun poison vu")
             return
         if self.m.nav_clicks >= MAX_NAV_CLICKS:
             self.pause(f"{MAX_NAV_CLICKS} clics {self.m.objective.lower()} sans mouvement", now)
@@ -283,9 +341,19 @@ class Bot:
             self.pause(f"combat de plus de {self.cfg.max_battle_duration_s:.0f} s", now)
             return
         if st.spd_on is False:
-            self._try_click("Spd", L.BATTLE_SPD, now, BATTLE_BUTTON_RETRY_S, self.m.battle_clicks)
+            self._battle_click("Spd", L.BATTLE_SPD, now)
         elif st.auto_on is False:
-            self._try_click("Auto", L.BATTLE_AUTO, now, BATTLE_BUTTON_RETRY_S, self.m.battle_clicks)
+            self._battle_click("Auto", L.BATTLE_AUTO, now)
+
+    def _battle_click(self, name: str, box: Box, now: float) -> None:
+        if self._since_click(name, now) < BATTLE_BUTTON_RETRY_S:
+            return
+        n = self.m.battle_clicks.get(name, 0) + 1
+        self.m.battle_clicks[name] = n
+        if n == 4:
+            log.info("  « %s » sans effet pour l'instant (embuscade ?) : nouvel essai toutes "
+                     "les %.0f s jusqu'à la fin du combat", name, BATTLE_BUTTON_RETRY_S)
+        self._click(name, box, now)
 
     def _on_chest_prompt(self, now: float, st: ScreenState, idle: float) -> None:
         if self.no_opener:
@@ -346,14 +414,17 @@ class Bot:
             return {}
         readings = self.read_hearts(slots)
         values = {s: readings[s].value for s in slots}
-        if any(readings[s].uncertain for s in slots) and not self.m.doubt_saved:
-            self.m.doubt_saved = True
-            log.info("  cœur lu avec un chiffre douteux : %s (capture enregistrée)", values)
-            self.incident("coeur douteux")
         implausible = self._implausible(now, values)
         if implausible:
             values = {s: (None if s in implausible else v) for s, v in values.items()}
         stable = self.openers.observe(now, values)
+        # Doute jugé sur la lecture stable seulement : les premières images
+        # (fenêtre en train de s'ouvrir) sont souvent mal lues (vu le 13/12).
+        if stable is not None and any(readings[s].uncertain for s in slots) \
+                and not self.m.doubt_saved:
+            self.m.doubt_saved = True
+            log.info("  cœur lu avec un chiffre douteux : %s (capture enregistrée)", values)
+            self.incident("coeur douteux")
         if stable is not None and all(v is not None for v in stable.values()):
             return stable                          # illisible n'est pas « trop bas » : on attend
         if now - self.m.screen_since > HEART_READ_TIMEOUT_S:
@@ -510,6 +581,134 @@ class Bot:
     def _flame_back(self, t: float) -> str:
         w = self.flames.wait_s(t)
         return "reprise vers " + time.strftime("%H:%M", time.localtime(t + w)) if w else "pas d'attente"
+
+    # ------------------------------------------------------------- poison
+    def _start_cure(self, now: float, st: ScreenState) -> None:
+        """Exploration, groupe arrêté, quelqu'un d'empoisonné : on ouvre la
+        fiche du healer (clic sur sa carte en bas)."""
+        if self.cure_rounds >= CURE_MAX_ROUNDS:
+            self.pause(f"poison toujours là après {CURE_MAX_ROUNDS} soins "
+                       f"(case(s) {', '.join(map(str, st.poisoned))})", now)
+            return
+        if self.cure is None:
+            self.cure = Cure(started=now, seen=st.poisoned)
+            log.warning("POISON : case(s) %s empoisonnée(s) → soin par la case %d (LATUMOFIS).",
+                        ", ".join(map(str, st.poisoned)), self._healer())
+            self.incident("poison")
+        h = self._healer()
+        self._try_click(f"carte healer {h}", L.HUD_CARDS[h], now)
+
+    def _healer(self) -> int:
+        return self.cfg.healer_slots[self.cure.healer_pos if self.cure else 0]
+
+    def _next_healer(self, why: str, now: float) -> None:
+        """Ce healer ne peut pas soigner (MP, sort absent) : on ferme sa fiche
+        et on recommence avec le suivant de la liste ; pause s'il n'y en a plus."""
+        c = self.cure
+        c.tried.append(f"case {self._healer()} : {why}")
+        self.stats.error(f"poison : healer case {self._healer()} : {why}")
+        if c.healer_pos + 1 >= len(self.cfg.healer_slots):
+            self.pause("poison pas soigné, plus de healer possible ("
+                       + " ; ".join(c.tried) + ")", now)
+            self.cure = None
+            return
+        c.healer_pos += 1
+        log.warning("  case %d : %s → healer suivant, case %d.",
+                    self.cfg.healer_slots[c.healer_pos - 1], why, self._healer())
+        c.leaving = True
+        c.started = now
+        c.target_clicks.clear()
+        c.scrolls = c.spell_clicks = 0
+        self._esc(now)
+
+    def _end_cure(self) -> None:
+        """Retour en exploration après la fiche du healer."""
+        c, self.cure = self.cure, None
+        if c is None:
+            return
+        if c.leaving and not c.done:
+            c.leaving = False             # fiche fermée : on reprend avec le healer suivant
+            self.cure = c
+            return
+        if c.done:
+            self.stats.poison_cures += len(c.cured)
+            self.cure_rounds += 1
+            log.info("Poison soigné (case(s) %s).", ", ".join(map(str, sorted(c.cured))) or "—")
+        else:
+            self.cure_rounds += 1
+            log.warning("Retour en exploration avant la fin du soin du poison.")
+            self.stats.error("soin du poison interrompu")
+
+    def _esc(self, now: float) -> None:
+        """Échap (fermer une fenêtre), avec garde-fou."""
+        if self._since_click("Échap", now) < ESC_EVERY_S:
+            return
+        if self.m.clicks_on_screen.get("Échap", 0) >= MAX_SAME_CLICKS:
+            self.pause(f"l'écran « {self.m.screen.value if self.m.screen else '?'} » "
+                       f"ne se ferme pas avec Échap", now)
+            return
+        self.act.key("esc")
+        self.m.last_click["Échap"] = now
+        self.m.clicks_on_screen["Échap"] = self.m.clicks_on_screen.get("Échap", 0) + 1
+
+    def _curing(self) -> bool:
+        return self.cure is not None and not self.cure.done and not self.cure.leaving
+
+    def _on_char_sheet(self, now: float, st: ScreenState, idle: float) -> None:
+        if self._curing():
+            self._try_click("onglet Spells", L.SHEET_SPELLS_TAB, now)
+        else:
+            self._esc(now)            # fiche ouverte sans raison (ou soin fini) : on la ferme
+
+    def _on_spell_list(self, now: float, st: ScreenState, idle: float) -> None:
+        if not self._curing():
+            self._esc(now)
+            return
+        c = self.cure
+        if st.spell_box is not None:
+            # Cliqué mais pas de fenêtre de cible : sort grisé, MP insuffisants.
+            if c.spell_clicks >= SPELL_MAX_CLICKS:
+                if self._since_click("LATUMOFIS", now) >= SPELL_NO_TARGET_S:
+                    self._next_healer("LATUMOFIS ne s'ouvre pas (MP ?)", now)
+                return
+            if self._since_click("LATUMOFIS", now) < SPELL_NO_TARGET_S:
+                return
+            c.spell_clicks += 1
+            self.act.click("LATUMOFIS", st.spell_box)
+            self.m.last_click["LATUMOFIS"] = now
+            return
+        # Pas visible : on fait défiler la liste (haut, puis bas).
+        if self._since_click("molette", now) < SCROLL_EVERY_S:
+            return
+        if c.scrolls >= SCROLL_TOTAL_STEPS:
+            self._next_healer("LATUMOFIS niveau 1 introuvable", now)
+            return
+        c.scrolls += 1
+        notches = SCROLL_NOTCHES if c.scrolls <= SCROLL_UP_STEPS else -SCROLL_NOTCHES
+        self.act.scroll("liste des sorts", L.SPELL_SCROLL_AT, notches)
+        self.m.last_click["molette"] = now
+
+    def _on_spell_target(self, now: float, st: ScreenState, idle: float) -> None:
+        if not self._curing():
+            self._esc(now)
+            return
+        c = self.cure
+        if self._since_click("cible", now) < CURE_CHECK_S:
+            return
+        if not st.poisoned:
+            c.done = True
+            c.cured |= set(c.target_clicks)
+            log.info("  plus personne d'empoisonné : fermeture (Échap ×2).")
+            self._esc(now)
+            return
+        slot = st.poisoned[0]
+        n = c.target_clicks.get(slot, 0)
+        if n >= CURE_MAX_TRIES:
+            self._next_healer(f"case {slot} toujours empoisonnée après {n} sorts (MP ?)", now)
+            return
+        c.target_clicks[slot] = n + 1
+        self.act.click(f"soigner case {slot}", L.SPELL_TARGETS[slot])
+        self.m.last_click["cible"] = now
 
     def _on_unknown(self, now: float, st: ScreenState, idle: float) -> None:
         # Juste après un combat, l'écran peut rester « inconnu » longtemps :
