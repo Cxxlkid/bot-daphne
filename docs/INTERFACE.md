@@ -331,6 +331,20 @@ Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<th�
   4. Ghost Castle of the Northcleft : TP de l'étage 3, escalier tout proche vers l'étage 4, tous les coffres, retour au TP de l'étage 3 pour sortir.
 - les profils 3 et 4 demandent d'apprendre l'escalier, le changement d'étage et la téléportation : **enregistrement en jeu** par l'utilisateur avant de concevoir.
 
+**Ce que l'utilisateur a montré (14/12, 6 captures)** :
+- on lance toujours depuis l'écran « Dungeon Select » du bon donjon : c'est le joueur qui s'y rend. Celui du Ghost Castle a 6 boutons (Entrance, Zone 1 -Baileys-, Zone 2 -Keep 1F-, Zone 3 -Keep 2F-, Zone 4, Zone 5) plus « Open World Map », à d'autres positions que ceux d'Alabaster ;
+- **cristal de TP** dans le donjon : un pilier lumineux, une petite étoile sur la minimap. Le bouton « Sortie » y mène s'il est le plus proche. Son menu (nouvel écran) : « Travel » (une ligne par zone), **Return** (retour au Dungeon Select), « Blessing », « Do nothing ». Le bot ne clique que **Return** ;
+- **escaliers** : on clique la minimap pour ouvrir la grande carte, on clique la case de l'escalier, puis « Auto move », qui apparaît juste sous la case. Le joueur préfère cette méthode à ZQSD. Arrivé sur la case : chargement, sans question, et on change d'étage ;
+- la grande carte affiche le nom de l'étage en titre (« Zone 3 -Keep 2F- ») et les raccourcis E (coffre), A (repère), Shift (sortie), G (destination), R (curseur) ;
+- **parcours Ghost Castle** : bouton Zone 3 → escalier proche du cristal → Zone 4 : coffres → Sortie (mène à l'escalier qui redescend) → Zone 3 : Sortie (mène au cristal) → Return ;
+- **parcours Alabaster B1F → B2F** : coffres de B1F → escalier vers B2F (par la carte) → coffres de B2F → Sortie (mène au cristal) → Return.
+
+**Conséquences pour le bot** :
+- aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
+- un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;
+- après un combat sur le chemin de l'escalier, le bot rouvre la carte et relance « Auto move » ;
+- la case de l'escalier se retrouve par un **modèle d'icône** sur la carte plutôt que par une position fixe, si la carte peut s'ouvrir décalée.
+
 ### 3. G6 : séance longue lancée depuis la fenêtre (≥ 1 h)
 
 C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœurs, poison), bandeau sur une pause involontaire, carte Rythme après 5 min, notification Windows. Jeu sur l'écran principal, fenêtre sur le 2e écran, **sans jouer pendant ce temps** (le bot prend la souris).
