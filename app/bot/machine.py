@@ -16,6 +16,7 @@ from typing import Callable, Protocol
 from app.bot.config import Config
 from app.bot.flames import Flames
 from app.bot.openers import Openers
+from app.bot.profiles import CHEST, DUNGEON_NAMES, EXIT, LOCATE, PROFILES, STAIRS, Route
 from app.bot.stats import Stats
 from app.core import layout as L
 from app.core.layout import Box
@@ -61,7 +62,7 @@ SCROLL_UP_STEPS = 40         # coups vers le haut (80 crans) avant de redescendr
 SCROLL_TOTAL_STEPS = 80      # coups au total avant d'abandonner (pause)
 ESC_EVERY_S = 1.5
 
-CHEST, EXIT = "COFFRE", "SORTIE"
+MAX_MAP_CLICKS = 3           # grande carte : clics escalier / Auto-Move sans effet avant la pause
 
 
 class Actuator(Protocol):
@@ -140,7 +141,9 @@ class Bot:
         self.resume_at: float | None = None   # attente de fortitude : reprise automatique
         self._wait_start: float | None = None
         self._last_wait_log = 0.0
-        self.m = Memory()
+        self.profile = PROFILES[cfg.profile]
+        self.route = Route(self.profile)
+        self.m = Memory(objective=self.route.objective())
         self.start = start
         self.paused: str | None = None    # raison de la pause, None = en marche
         self.stopped: str | None = None   # raison de l'arrêt
@@ -176,6 +179,10 @@ class Bot:
             self.openers.hearts.clear()   # l'utilisateur a vérifié : on repart des cœurs affichés
         self.paused = None
         objective = self.m.objective
+        if objective in (STAIRS, LOCATE):
+            # L'utilisateur a pu bouger pendant la pause : on relira la carte.
+            self.route.floor_unknown()
+            objective = self.route.objective()
         self.m = Memory(objective=objective)   # repart de zéro, sauf l'objectif
         self.motion_reset(now)
 
@@ -269,6 +276,11 @@ class Bot:
             self.motion_reset(now)
             if prev not in (Screen.EXPLORATION, Screen.NO_TREASURE, Screen.MAP, None):
                 self.m.nav_clicks = 0      # on revient d'un combat / coffre : progrès
+        if screen == Screen.LOADING and self.m.objective == STAIRS:
+            # Chargement en route vers l'escalier : changement d'étage ou
+            # combat. La grande carte dira où l'on est.
+            self.route.floor_unknown()
+            self.m.objective = self.route.objective()
         if screen == Screen.DUNGEON_SELECT and self.m.objective == EXIT:
             self.stats.runs += 1
             self.m.objective = CHEST
@@ -294,6 +306,12 @@ class Bot:
             self.pause(f"chargement de plus de {MAX_LOADING_S:.0f} s", now)
 
     def _on_dungeon_select(self, now: float, st: ScreenState, idle: float) -> None:
+        if st.dungeon != self.profile.dungeon:
+            want = DUNGEON_NAMES.get(self.profile.dungeon, self.profile.dungeon)
+            seen = DUNGEON_NAMES.get(st.dungeon or "", "un donjon non reconnu")
+            self.stop(f"mauvais écran de départ : le profil « {self.profile.name} » se lance "
+                      f"depuis le Dungeon Select de {want} (écran affiché : {seen})")
+            return
         if self._wait_before_run(now):
             return
         if self._since_click("étage", now) < FLOOR_RETRY_S:
@@ -301,12 +319,10 @@ class Bot:
         if self.m.floor_clicks >= MAX_SAME_CLICKS:
             self.pause("la sélection d'étage ne mène pas à l'exploration", now)
             return
-        idx = self.cfg.floor_index(self.stats.runs)
-        if idx >= len(L.FLOOR_BUTTONS):
-            self.stop(f"étage n° {idx + 1} : position du bouton inconnue")
-            return
         self.m.floor_clicks += 1
-        self._click("étage", L.FLOOR_BUTTONS[idx], now)
+        self.route.new_run()
+        self.m.objective = self.route.objective()
+        self._click("étage", self.profile.start_button, now)
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
         self.seen_poisoned = st.poisoned          # seulement pour l'interface
@@ -331,14 +347,20 @@ class Bot:
             self.pause(f"{MAX_NAV_CLICKS} clics {self.m.objective.lower()} sans mouvement", now)
             return
         self.m.nav_clicks += 1
-        box = L.ICON_CHEST if self.m.objective == CHEST else L.ICON_EXIT
-        self.act.click(f"icône {self.m.objective.lower()}", box)
+        if self.m.objective in (STAIRS, LOCATE):
+            # Escalier, ou étage à vérifier : par la grande carte.
+            self.act.click("minimap", L.MINIMAP)
+        else:
+            box = L.ICON_CHEST if self.m.objective == CHEST else L.ICON_EXIT
+            self.act.click(f"icône {self.m.objective.lower()}", box)
         self.m.last_click["déplacement"] = now
 
     def _on_no_treasure(self, now: float, st: ScreenState, idle: float) -> None:
-        if self.m.objective != EXIT:
-            log.info("Plus de coffre : direction la sortie.")
-            self.m.objective = EXIT
+        if self.m.objective == CHEST:
+            self.route.chests_done()
+            self.m.objective = self.route.objective()
+            log.info("Plus de coffre (%s) : %s.", self.route.floor or "étage ?",
+                     "direction la sortie" if self.m.objective == EXIT else "direction l'escalier")
             self.m.nav_clicks = 0
             self.m.last_click.pop("déplacement", None)
 
@@ -408,6 +430,7 @@ class Bot:
                         self.cfg.opener_min_heart, txt or "—")
             self.no_opener = True
             self.stats.runs_without_opener += 1
+            self.route.returning = True       # on rentre sans farmer les étages restants
             self.m.objective = EXIT
             self.m.nav_clicks = 0
             self.m.last_click.pop("déplacement", None)
@@ -625,6 +648,15 @@ class Bot:
             self.stats.rewards_clicks += 1
 
     def _on_map(self, now: float, st: ScreenState, idle: float) -> None:
+        if self.m.objective == LOCATE:
+            if not self.route.locate(st.map_title):
+                self.pause("étage illisible sur la grande carte", now)
+                return
+            self.m.objective = self.route.objective()
+            log.info("Étage : %s → %s.", self.route.floor, self.m.objective.lower())
+        if self.m.objective == STAIRS:
+            self._map_stairs(now, st)
+            return
         if self._since_click("Échap", now) < RETRY_S:
             return
         if self.m.clicks_on_screen.get("Échap", 0) >= MAX_SAME_CLICKS:
@@ -634,6 +666,38 @@ class Bot:
         self.act.key("esc")
         self.m.last_click["Échap"] = now
         self.m.clicks_on_screen["Échap"] = self.m.clicks_on_screen.get("Échap", 0) + 1
+
+    def _map_stairs(self, now: float, st: ScreenState) -> None:
+        """Grande carte, direction l'escalier : clic sur sa case, puis sur
+        « Auto-Move » qui apparaît juste en dessous (la carte se ferme et le
+        groupe y va tout seul)."""
+        icon = self.route.stairs_icon()
+        clicked = self.m.clicks_on_screen.get("escalier", 0) > 0
+        if clicked and "auto_move" in st.map_targets:
+            if self._since_click("Auto-Move", now) >= RETRY_S:
+                if self.m.clicks_on_screen.get("Auto-Move", 0) >= MAX_MAP_CLICKS:
+                    self.pause("« Auto-Move » ne lance pas le déplacement", now)
+                    return
+                self._click("Auto-Move", st.map_targets["auto_move"], now)
+            return
+        if icon is None or icon not in st.map_targets:
+            self.pause(f"escalier introuvable sur la grande carte ({self.route.floor})", now)
+            return
+        if self._since_click("escalier", now) >= RETRY_S:
+            if self.m.clicks_on_screen.get("escalier", 0) >= MAX_MAP_CLICKS:
+                self.pause("« Auto-Move » n'apparaît pas sous l'escalier", now)
+                return
+            self._click("escalier", st.map_targets[icon], now)
+
+    def _on_crystal(self, now: float, st: ScreenState, idle: float) -> None:
+        """Menu du cristal de téléportation (il s'ouvre tout seul en arrivant
+        dessus) : au retour, « Return » ramène au Dungeon Select."""
+        if self.m.objective != EXIT:
+            self.pause("menu du cristal ouvert alors que le tour n'est pas fini", now)
+            return
+        if st.button is None:
+            return
+        self._try_click("Return", st.button, now)
 
     def _flame_back(self, t: float) -> str:
         w = self.flames.wait_s(t)

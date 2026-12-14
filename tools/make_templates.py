@@ -26,6 +26,8 @@ from app.vision.templates import TEMPLATE_DIR, T, roi_at_ref, to_gray  # noqa: E
 
 S1 = ROOT / "captures/sessions/20261212_165054/screens"
 REF = ROOT / "docs/reference-screens"
+GC = ROOT / "captures/sessions/20261214_162502/screens"
+AL = ROOT / "captures/sessions/20261214_162723/screens"
 
 SOURCES = {
     "icon_auto_path": S1 / "00014_periodic.jpg",
@@ -52,6 +54,15 @@ SOURCES = {
     "spell_list": S1 / "00097_screen.jpg",
     "latumofis": S1 / "00099_screen.jpg",
     "revive_close": REF / "32_mort_compagnon_vue_large.jpg",
+    # Profils (14/12) : Ghost Castle (GC) et Alabaster B1F → B2F (AL).
+    "dungeon_ghost": GC / "00002_click.jpg",
+    "dungeon_alabaster": AL / "00010_screen.jpg",
+    "map_zone3": GC / "00010_screen.jpg",
+    "map_alabaster_b1f": AL / "00038_screen.jpg",
+    "map_alabaster_b2f": AL / "00090_screen.jpg",
+    "stairs_zone3": GC / "00011_click.jpg",
+    "auto_move": GC / "00012_click.jpg",
+    "crystal_return": GC / "00063_screen.jpg",
 }
 
 

@@ -77,6 +77,23 @@ def present(frame: np.ndarray, tpl: Template) -> bool:
     return match(frame, tpl)[0] >= tpl.threshold
 
 
+def find(frame: np.ndarray, name: str, region: Box) -> tuple[float, Box | None]:
+    """Cherche le modèle `name` n'importe où dans `region` (élément à position
+    variable). Renvoie (score, zone trouvée en coordonnées de référence, dans
+    l'ancre de `region`), la zone valant None sous le seuil du modèle."""
+    roi = to_gray(roi_at_ref(frame, region))
+    img = load_image(name)
+    if roi.shape[0] < img.shape[0] or roi.shape[1] < img.shape[1]:
+        return 0.0, None
+    res = cv2.matchTemplate(roi, img, cv2.TM_CCOEFF_NORMED)
+    res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
+    _, score, _, (x, y) = cv2.minMaxLoc(res)
+    if score < T[name].threshold:
+        return float(score), None
+    h, w = img.shape
+    return float(score), Box(region.anchor, region.x + x, region.y + y, w, h)
+
+
 # --------------------------------------------------------------------------
 # Catalogue. Positions mesurées sur les enregistrements 1080p (voir
 # tools/make_templates.py pour l'écran source de chaque modèle).
@@ -123,4 +140,21 @@ T = {
     # Résurrection d'un compagnon (vue large et gros plan) : bouton rond « ⊗ »
     # en bas à droite. Le bot ne le clique JAMAIS (le perso resterait mort).
     "revive_close":   Template("revive_close",   Box("bottom_right", -85, -97, 44, 44)),
+    # --- Profils de farm (G5, enregistrements du 14/12) ---
+    # Titre du donjon sur l'écran « Dungeon Select » (pour vérifier qu'on est
+    # bien sur le donjon du profil choisi).
+    "dungeon_ghost":     Template("dungeon_ghost",     Box("top_center", -160, 58, 320, 32)),
+    "dungeon_alabaster": Template("dungeon_alabaster", Box("top_center", -160, 50, 320, 38)),
+    # Titre de la grande carte : l'étage où l'on est. Pour Alabaster, seule la
+    # fin du titre (« Den B1F » / « Den B2F ») distingue les deux étages.
+    "map_zone3":         Template("map_zone3",         Box("top_center", -130, 45, 260, 32)),
+    "map_alabaster_b1f": Template("map_alabaster_b1f", Box("top_center", 40, 45, 140, 32)),
+    "map_alabaster_b2f": Template("map_alabaster_b2f", Box("top_center", 40, 45, 140, 32)),
+    # Grande carte : icône d'escalier (position variable, cherchée dans toute la
+    # carte) et bouton « Auto-Move » qui apparaît sous la case cliquée.
+    "stairs_zone3":      Template("stairs_zone3",      Box("center", -16, -398, 33, 33)),
+    "auto_move":         Template("auto_move",         Box("center", -62, -318, 126, 26)),
+    # Menu du cristal de téléportation : mot « Return » (sa hauteur dépend du
+    # nombre de zones), cherché dans la colonne du menu.
+    "crystal_return":    Template("crystal_return",    Box("center", -34, 151, 66, 22)),
 }

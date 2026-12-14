@@ -31,7 +31,7 @@ APP = QApplication.instance() or QApplication([])
 
 # Un réglage différent de la valeur par défaut pour chaque champ.
 CUSTOM = Config(
-    game_window_title="Daphne (test)", floors=["B1F", "B2F"], floor_rotation=True,
+    game_window_title="Daphne (test)", profile="ghost_castle",
     chest_opener_slots=[6, 4, 5], opener_min_heart=40, opener_resume_heart=70,
     when_no_opener="stop", opener_refused_cooldown_min=90.0, flame_recharge_h=2.5,
     flames_before_wait=1, cure_poison=False, healer_slots=[3, 2], reward_click_interval_s=0.7,
@@ -107,7 +107,7 @@ class TestSettings(unittest.TestCase):
         self.tab.set_form(CUSTOM)
         self.tab.set_locked(True)
         self.assertFalse(self.tab.btn_save.isEnabled())
-        self.assertFalse(self.tab.rows["floors"].widget.isEnabled())
+        self.assertFalse(self.tab.rows["profile"].widget.isEnabled())
         self.assertFalse(self.tab.save())
         self.tab.set_locked(False)
         self.assertTrue(self.tab.btn_save.isEnabled())
@@ -149,6 +149,20 @@ class TestConfigRules(unittest.TestCase):
             path.write_text('{"floors": ["B1F"]}', encoding="utf-8")
             cfg = config_mod.load(path)
             self.assertEqual((cfg.language, cfg.notify_involuntary_pause), ("fr", True))
+
+    def test_migration_des_etages_vers_un_profil(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "config.json"
+            old = '{"floors": ["B2F", "B1F"], "floor_rotation": true, "healer_slots": [2, 3]}'
+            path.write_text(old, encoding="utf-8")
+            cfg = config_mod.load(path)
+            self.assertEqual((cfg.profile, cfg.healer_slots), ("alabaster_b2f", [2, 3]))
+            self.assertEqual((Path(d) / "config.json.bak").read_text(encoding="utf-8"), old)
+            self.assertNotIn("floors", path.read_text(encoding="utf-8"))
+            self.assertEqual(config_mod.load(path).profile, "alabaster_b2f")
+
+    def test_profil_inconnu(self):
+        self.assertTrue(Config(profile="lune").validate())
 
 
 class TestLanguage(unittest.TestCase):

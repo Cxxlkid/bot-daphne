@@ -1,9 +1,6 @@
 {
   "game_window_title": "WizardryVariantsDaphne",
-  "floors": [
-    "B1F"
-  ],
-  "floor_rotation": false,
+  "profile": "alabaster_b1f",
   "chest_opener_slots": [
     5,
     6
@@ -36,5 +33,8 @@
   "revive": "auto",
   "revive_min_hp": 0.5,
   "revive_max_attempts": 2,
-  "revive_pause_if_dead": true
+  "revive_pause_if_dead": true,
+  "language": "fr",
+  "theme": "daphne",
+  "notify_involuntary_pause": true
 }

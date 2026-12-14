@@ -13,11 +13,12 @@ from enum import Enum
 import cv2
 import numpy as np
 
-from app.core.layout import DEFEAT_FLAMES, DISARM_BAR, SPELL_TARGET_ICONS, Box
+from app.core.layout import (CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
+                              SPELL_TARGET_ICONS, Box)
 from app.vision.disarm_gauge import read_gauge
 from app.vision.spells import find_spell
 from app.vision.status import poisoned_slots
-from app.vision.templates import T, match, roi_at_ref
+from app.vision.templates import T, find, match, roi_at_ref
 
 
 class Screen(str, Enum):
@@ -36,6 +37,7 @@ class Screen(str, Enum):
     CHAR_SHEET = "fiche_perso"
     SPELL_LIST = "liste_sorts"
     SPELL_TARGET = "sort_cible"
+    CRYSTAL = "cristal"
     UNKNOWN = "inconnu"
 
 
@@ -53,6 +55,10 @@ class ScreenState:
     flames: int | None = None        # défaite : flammes allumées
     poisoned: tuple[int, ...] = ()   # exploration / fenêtre du sort : cases empoisonnées
     spell_box: Box | None = None     # liste des sorts : LATUMOFIS trouvé ici
+    dungeon: str | None = None       # Dungeon Select : modèle du titre reconnu (dungeon_…)
+    map_title: str | None = None     # grande carte : modèle du titre reconnu (map_…)
+    map_targets: dict[str, Box] = field(default_factory=dict)   # carte : icônes trouvées
+    button: Box | None = None        # cristal : bouton « Return »
 
     def __str__(self) -> str:
         extra = ""
@@ -62,6 +68,11 @@ class ScreenState:
             extra = f" ({self.flames} flamme(s))"
         elif self.screen == Screen.SPELL_LIST:
             extra = " (LATUMOFIS visible)" if self.spell_box else ""
+        elif self.screen == Screen.MAP:
+            extra = f" ({self.map_title or 'étage ?'}"
+            extra += (", " + ", ".join(sorted(self.map_targets)) if self.map_targets else "") + ")"
+        elif self.screen == Screen.DUNGEON_SELECT and self.dungeon:
+            extra = f" ({self.dungeon})"
         if self.poisoned:
             extra += f" (poison : {', '.join(map(str, self.poisoned))})"
         return f"{self.screen.value}{extra}"
@@ -94,6 +105,22 @@ def count_flames(frame: np.ndarray) -> int:
     m = cv2.dilate(m, np.ones((9, 9), np.uint8))       # flamme + boule = une seule tache
     n, _, stats, _ = cv2.connectedComponentsWithStats(m)
     return int(sum(1 for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= FLAME_MIN_AREA))
+
+
+DUNGEON_TITLES = ("dungeon_ghost", "dungeon_alabaster")
+MAP_TITLES = ("map_zone3", "map_alabaster_b1f", "map_alabaster_b2f")
+MAP_ICONS = ("stairs_zone3", "auto_move")
+
+
+def _best(frame: np.ndarray, names: tuple[str, ...], sc: dict[str, float]) -> str | None:
+    """Le modèle le mieux reconnu parmi `names` (au-dessus de son seuil), ou None."""
+    best, best_score = None, 0.0
+    for n in names:
+        score = round(match(frame, T[n])[0], 3)
+        sc[n] = score
+        if score >= T[n].threshold and score > best_score:
+            best, best_score = n, score
+    return best
 
 
 def classify(frame: np.ndarray) -> ScreenState:
@@ -138,10 +165,20 @@ def classify(frame: np.ndarray) -> ScreenState:
         return ScreenState(Screen.WHO_OPENS, sc)
     if ok("chest_open") and ok("chest_nothing"):
         return ScreenState(Screen.CHEST_PROMPT, sc)
+    if ok("chest_nothing"):
+        # « Do nothing » au même endroit que sous un coffre, sans « Open » : menu
+        # du cristal de téléportation, si l'on y trouve « Return ».
+        score, box = find(frame, "crystal_return", CRYSTAL_MENU)
+        sc["crystal_return"] = round(score, 3)
+        if box is not None:
+            return ScreenState(Screen.CRYSTAL, sc, button=box)
     if ok("reward_text") or ok("reward_auto"):
         return ScreenState(Screen.REWARD, sc)
-    if ok("dungeon_select"):
-        return ScreenState(Screen.DUNGEON_SELECT, sc)
+    # « Dungeon Select » sous le titre : le fond change d'un donjon à l'autre
+    # (0,69 seulement sur la forêt du Ghost Castle), le titre du donjon suffit.
+    dungeon = _best(frame, DUNGEON_TITLES, sc)
+    if ok("dungeon_select") or dungeon:
+        return ScreenState(Screen.DUNGEON_SELECT, sc, dungeon=dungeon)
     if ok("battle_spd") or ok("battle_auto"):
         return ScreenState(Screen.BATTLE, sc,
                            spd_on=orange_ratio(frame, SPD_BOX) > 0.08,
@@ -154,5 +191,12 @@ def classify(frame: np.ndarray) -> ScreenState:
     if icons >= 3:
         return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)))
     if ok("map_close") and ok("map_floors"):
-        return ScreenState(Screen.MAP, sc)
+        targets = {}
+        for n in MAP_ICONS:
+            score, box = find(frame, n, MAP_AREA)
+            sc[n] = round(score, 3)
+            if box is not None:
+                targets[n] = box
+        return ScreenState(Screen.MAP, sc, map_title=_best(frame, MAP_TITLES, sc),
+                           map_targets=targets)
     return ScreenState(Screen.UNKNOWN, sc)

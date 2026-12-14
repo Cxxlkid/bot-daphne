@@ -7,10 +7,11 @@ en silence. Voir docs/CONCEPTION.md §6.
 from __future__ import annotations
 
 import json
-import re
+import shutil
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from app.bot.profiles import DEFAULT_PROFILE, PROFILES
 from app.core.window import DEFAULT_TITLE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,10 +22,9 @@ THEMES = ("daphne", "abysse", "graphite")   # voir app/gui/themes.py
 @dataclass
 class Config:
     game_window_title: str = DEFAULT_TITLE
-    # Étages à farmer, dans l'ordre des boutons de l'écran de sélection
-    # (« B1F » = 1er bouton, « B2F » = 2e…). Avec la rotation, on alterne.
-    floors: list[str] = field(default_factory=lambda: ["B1F"])
-    floor_rotation: bool = False
+    # Profil de farm = le parcours d'un tour (app/bot/profiles.py). Remplace
+    # les anciens réglages « floors » / « floor_rotation » (migrés au chargement).
+    profile: str = DEFAULT_PROFILE
     # Ouvreurs, par ordre de préférence (cases 1 à 6, voir §6.2).
     chest_opener_slots: list[int] = field(default_factory=lambda: [5, 6])
     # Cœur (fortitude) des ouvreurs, voir CONCEPTION « Ouvreur de secours ».
@@ -71,24 +71,10 @@ class Config:
     theme: str = "daphne"                   # daphne (défaut), abysse, graphite
     notify_involuntary_pause: bool = True
 
-    def floor_index(self, run: int) -> int:
-        """Numéro du bouton d'étage (0 = premier) pour le tour `run`."""
-        names = self.floors if self.floor_rotation else self.floors[:1]
-        name = names[run % len(names)]
-        m = re.fullmatch(r"B(\d+)F", name.strip().upper())
-        if not m:
-            raise ValueError(f"Étage « {name} » non reconnu (attendu B1F, B2F…).")
-        return int(m.group(1)) - 1
-
     def validate(self) -> list[str]:
         errors = []
-        if not self.floors:
-            errors.append("floors est vide")
-        for f in self.floors:
-            try:
-                Config(floors=[f]).floor_index(0)
-            except ValueError as e:
-                errors.append(str(e))
+        if self.profile not in PROFILES:
+            errors.append(f"profile : « {self.profile} » inconnu ({', '.join(PROFILES)})")
         if not self.chest_opener_slots:
             errors.append("chest_opener_slots est vide")
         if any(s not in range(1, 7) for s in self.chest_opener_slots):
@@ -143,10 +129,30 @@ class Config:
         return errors
 
 
+LEGACY_FLOORS = {"B1F": "alabaster_b1f", "B2F": "alabaster_b2f"}
+
+
+def _migrate(raw: dict, path: Path) -> bool:
+    """Anciens réglages « floors » / « floor_rotation » (avant les profils,
+    14/12) → profil Alabaster de l'étage choisi. La rotation disparaît : on
+    garde le premier étage. Une copie de l'ancien fichier est gardée à côté
+    (config.json.bak). Renvoie True si le fichier doit être réécrit."""
+    if "floors" not in raw and "floor_rotation" not in raw:
+        return False
+    floors = raw.pop("floors", None) or ["B1F"]
+    raw.pop("floor_rotation", None)
+    raw.setdefault("profile", LEGACY_FLOORS.get(str(floors[0]).strip().upper(), DEFAULT_PROFILE))
+    backup = path.with_name(path.name + ".bak")
+    if not backup.exists():
+        shutil.copyfile(path, backup)
+    return True
+
+
 def load(path: Path = CONFIG_PATH) -> Config:
     if not path.exists():
         return Config()
     raw = json.loads(path.read_text(encoding="utf-8"))
+    migrated = _migrate(raw, path)
     known = {f.name: f for f in fields(Config)}
     unknown = sorted(set(raw) - set(known))
     if unknown:
@@ -163,6 +169,8 @@ def load(path: Path = CONFIG_PATH) -> Config:
     errors = cfg.validate()
     if errors:
         raise ValueError(f"{path.name} : " + " ; ".join(errors))
+    if migrated:
+        save(cfg, path)
     return cfg
 
 

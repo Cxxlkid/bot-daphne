@@ -86,6 +86,15 @@ FLOOR_BUTTONS = [
     Box("center", 39, 36, 200, 40),     # 2e bouton (B2F)
 ]
 
+# Profils de farm (14/12, Ghost Castle of the Northcleft) : bouton « Zone 3
+# -Keep 2F- » du Dungeon Select (4e des 6 boutons, mesuré sur l'enregistrement).
+GHOST_ZONE3 = Box("center", -5, -82, 280, 38)
+
+# Grande carte : zone où l'on cherche les icônes (escalier) et « Auto-Move ».
+MAP_AREA = Box("center", -500, -420, 1000, 760)
+# Menu du cristal de téléportation : colonne où l'on cherche « Return ».
+CRYSTAL_MENU = Box("center", -110, -260, 220, 620)
+
 # Défaite : bouton « Rise again » (mesuré sur docs/reference-screens/23).
 # « Accept death » (juste en dessous) n'a volontairement AUCUNE position ici :
 # le bot ne doit jamais le cliquer. La flamme verte « + » en bas à droite non plus.

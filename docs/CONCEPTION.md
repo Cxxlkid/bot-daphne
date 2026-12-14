@@ -338,8 +338,7 @@ Collecte sans risque, **uniquement sur les coffres au sol** : ouvrir, enregistre
 {
   "game_window_title": "Wizardry Variants Daphne",
   "profile": "alabaster_wolf_den",
-  "floors": ["B1F"],
-  "floor_rotation": false,
+  "profile": "alabaster_b1f",
   "chest_opener_slots": [5, 6],
   "opener_min_heart": 40,
   "when_no_opener": "wait",
@@ -364,7 +363,7 @@ Sur ton équipe actuelle, le meilleur ouvreur serait **NoalshaDesu (emplacement 
 ### 6.3 Profils de donjon
 Un profil = nom du donjon, liste des étages et leur ordre sur l'écran de sélection, délais spécifiques. Ajouter un autre lieu de farm = ajouter un fichier de profil (et éventuellement un modèle du bouton d'étage), sans toucher au code.
 
-**Aujourd'hui (13/12)** : le bot farme le donjon dont l'écran « Dungeon Select » est affiché au lancement. Il ne passe jamais par la carte du monde : en sortant de l'étage, le jeu le ramène sur ce même écran. Testé sur Alabaster Wolf Den. L'étage se règle dans `config.json` (`floors`, `floor_rotation`), mais seules **2 positions de bouton** sont mesurées (1er et 2e bouton de la liste).
+**Aujourd'hui (13/12)** : le bot farme le donjon dont l'écran « Dungeon Select » est affiché au lancement. Il ne passe jamais par la carte du monde : en sortant de l'étage, le jeu le ramène sur ce même écran. Testé sur Alabaster Wolf Den. L'étage se réglait dans `config.json` (`floors`, `floor_rotation`). **Depuis le 14/12**, ce sont des **profils** (`app/bot/profiles.py`, réglage `profile`), voir INTERFACE §13 ; les anciens fichiers sont migrés au chargement, et la rotation B1F/B2F a disparu.
 
 **Prévu dans l'interface (demande du 13/12)** :
 - phase 5 : choix de l'étage dans une liste (B1F, B2F…) et case « alterner les étages » ;

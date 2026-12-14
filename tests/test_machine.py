@@ -77,9 +77,14 @@ class Sim:
         pass   # comme le vrai détecteur : un changement d'écran n'est pas un mouvement
 
     def run(self, screen: Screen, seconds: float, moving: bool = False, **flags):
+        dungeon = flags.get("dungeon", self.bot.profile.dungeon) \
+            if screen == Screen.DUNGEON_SELECT else None
         st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"),
                          flames=flags.get("flames"), poisoned=tuple(flags.get("poisoned", ())),
-                         spell_box=flags.get("spell_box"))
+                         spell_box=flags.get("spell_box"), dungeon=dungeon,
+                         map_title=flags.get("map_title"),
+                         map_targets=dict(flags.get("map_targets", {})),
+                         button=flags.get("button"))
         end = self.t + seconds
         while self.t < end - 1e-9:
             if moving:
@@ -134,12 +139,12 @@ class TestCycle(unittest.TestCase):
         self.assertEqual(s.act.names(), [])
         self.assertEqual(s.stats.battles, 0)
 
-    def test_etage_selon_rotation(self):
-        s = Sim(Config(floors=["B2F", "B1F"], floor_rotation=True))
+    def test_bouton_du_profil(self):
+        s = Sim(Config(profile="alabaster_b2f"))
+        clicked = []
+        s.act.click = lambda name, box: (clicked.append(box), s.act.actions.append((s.t, name)))
         s.run(Screen.DUNGEON_SELECT, 1)
-        self.assertEqual(s.act.actions[-1][1], "étage")
-        # 1er tour : 2e bouton (B2F)
-        self.assertEqual(s.cfg.floor_index(0), 1)
+        self.assertEqual(clicked, [L.FLOOR_BUTTONS[1]])
 
 
 class TestCombat(unittest.TestCase):
@@ -437,6 +442,101 @@ class TestOuvreurs(unittest.TestCase):
         self.chest(s)
         self.assertEqual(s.stats.heart_changes[-1],
                          {"slot": 5, "before": 80, "after": 74, "outcome": "piège"})
+
+
+class TestProfils(unittest.TestCase):
+    """Parcours du Ghost Castle (INTERFACE §13) : Zone 3 → escalier → Zone 4
+    (coffres) → Sortie (escalier) → Sortie (cristal) → Return."""
+    STAIRS = {"stairs_zone3": L.GHOST_ZONE3}
+    AUTO = {"stairs_zone3": L.GHOST_ZONE3, "auto_move": L.GHOST_ZONE3}
+    RETURN = L.CRYSTAL_MENU
+
+    def ghost(self):
+        return Sim(Config(profile="ghost_castle"))
+
+    def test_mauvais_donjon_arrete_le_bot(self):
+        s = self.ghost()
+        s.run(Screen.DUNGEON_SELECT, 1, dungeon="dungeon_alabaster")
+        self.assertIn("Ghost Castle of the Northcleft", s.bot.stopped)
+        self.assertIn("Alabaster Wolf Den", s.bot.stopped)
+        self.assertEqual(s.act.names(), [])
+
+    def test_titre_illisible_arrete_aussi(self):
+        s = Sim()
+        s.run(Screen.DUNGEON_SELECT, 1, dungeon=None)
+        self.assertIn("non reconnu", s.bot.stopped)
+
+    def test_tour_complet_ghost_castle(self):
+        s = self.ghost()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names(), ["étage"])
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "minimap")
+        s.run(Screen.MAP, 1, map_title="map_zone3", map_targets=self.STAIRS)
+        self.assertEqual(s.act.names()[-1], "escalier")
+        s.run(Screen.MAP, 1, map_title="map_zone3", map_targets=self.AUTO)
+        self.assertEqual(s.act.names()[-1], "Auto-Move")
+        s.run(Screen.EXPLORATION, 4, moving=True)
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.EXPLORATION, 3.5)              # nouvel étage : on lit la carte
+        self.assertEqual(s.act.names()[-1], "minimap")
+        s.run(Screen.MAP, 1)                         # titre de la Zone 4 inconnu
+        self.assertEqual(s.bot.route.floor, "Zone 4")
+        self.assertEqual(s.act.names()[-1], "touche esc")
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+        s.run(Screen.NO_TREASURE, 1)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        s.run(Screen.LOADING, 2)                     # escalier qui redescend en Zone 3
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        s.run(Screen.CRYSTAL, 1, button=self.RETURN)
+        self.assertEqual(s.act.names()[-1], "Return")
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.stats.runs, 1)
+        self.assertEqual(s.act.names()[-1], "étage")
+        self.assertEqual(s.bot.paused, None)
+
+    def test_combat_sur_le_chemin_de_l_escalier(self):
+        s = self.ghost()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        s.run(Screen.EXPLORATION, 3.5)
+        s.run(Screen.MAP, 1, map_title="map_zone3", map_targets=self.STAIRS)
+        s.run(Screen.MAP, 1, map_title="map_zone3", map_targets=self.AUTO)
+        s.run(Screen.EXPLORATION, 2, moving=True)
+        s.run(Screen.LOADING, 1)                     # embuscade
+        s.run(Screen.BATTLE, 3, spd=True, auto=True)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "minimap")
+        s.run(Screen.MAP, 1, map_title="map_zone3", map_targets=self.STAIRS)
+        self.assertEqual(s.bot.route.floor, "Zone 3")
+        self.assertEqual(s.act.names()[-1], "escalier")
+
+    def test_escalier_introuvable_pause(self):
+        s = self.ghost()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        s.run(Screen.EXPLORATION, 3.5)
+        s.run(Screen.MAP, 1, map_title="map_zone3")
+        self.assertIn("escalier introuvable", s.bot.paused)
+
+    def test_cristal_avant_la_fin_du_tour(self):
+        s = self.ghost()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        s.run(Screen.CRYSTAL, 1, button=self.RETURN)
+        self.assertIn("cristal", s.bot.paused)
+        self.assertNotIn("Return", s.act.names())
+
+    def test_alabaster_b1f_ne_touche_pas_a_la_carte(self):
+        s = Sim()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+        s.run(Screen.MAP, 1, map_title="map_alabaster_b1f")
+        self.assertEqual(s.act.names()[-1], "touche esc")
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout
 
 from app.bot import config as config_mod
 from app.bot.config import Config
+from app.bot.profiles import PROFILES
 from app.gui.i18n import tr
 from app.gui.widgets import Section, SlotGrid
 
@@ -233,20 +234,12 @@ class SettingsTab(QWidget):
     def _section_farm(self) -> None:
         s = self._section("sec_farm")
         w = QComboBox()
-        w.addItem("B1F", "B1F")
-        w.addItem("B2F", "B2F")
-        w.addItem(tr("floor_alt"), "alt")
-        w.setMinimumWidth(240)
-
-        def get():
-            v = w.currentData()
-            return ({"floors": ["B1F", "B2F"], "floor_rotation": True} if v == "alt"
-                    else {"floors": [v], "floor_rotation": False})
-
-        def put(c: Config):
-            v = "alt" if c.floor_rotation and len(c.floors) > 1 else c.floors[0].upper()
-            w.setCurrentIndex(max(0, w.findData(v)))
-        self._add(s, Row("floors", w, get, put, w.currentIndexChanged))
+        for p in PROFILES.values():
+            w.addItem(p.name, p.id)
+        w.setMinimumWidth(360)
+        self._add(s, Row("profile", w, lambda: {"profile": w.currentData()},
+                         lambda c: w.setCurrentIndex(max(0, w.findData(c.profile))),
+                         w.currentIndexChanged))
 
     def _section_openers(self) -> None:
         s = self._section("sec_openers")

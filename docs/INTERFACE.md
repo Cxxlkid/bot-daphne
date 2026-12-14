@@ -384,6 +384,16 @@ Réponses complémentaires (14/12) :
 - onglets ≈ kawarimono (984, 872), Kevinius-San (1166, 875), AlicUwU (889, 922), NoalshaDesu (1012, 921), Kyara-Meru (1152, 920) ; Joan Darku ≈ (927, 872) par symétrie ;
 - Close ≈ (968, 986) → inventaire de Joan → croix ≈ (691, 994) → retour au Dungeon Select.
 
+Réponses sur le vidage (14/12) : le stockage a une limite théorique. **Stockage plein → le bot s'arrête** et prévient. On vide aussi **au lancement**, avant le 1er tour du château. Faire défiler l'Item List ne devrait pas servir, mais on le prévoit au cas où. L'équipement non équipé part au stockage, comme le reste.
+
+**Ordre de travail** : 1. profils dans la fenêtre ; 2. parcours Ghost Castle ; 3. vidage des inventaires ; 4. pétrification ; 5. Alabaster B1F → B2F ; 6. tour réel au château, puis la séance longue.
+
+**Fait le 14/12** (étapes 1 et 2) :
+- `app/bot/profiles.py` : 3 profils (Alabaster B1F, Alabaster B2F, Ghost Castle Zone 3 → 4) et `Route`, qui suit l'étage courant, les étages vidés, l'aller et le retour. Liste « Profil » dans Réglages. Migration de `config.json` (copie `config.json.bak`) ;
+- nouveaux modèles : titres des donjons, titres de carte (Zone 3, Alabaster B1F/B2F), porte-escalier de la Zone 3, « Auto-Move », « Return » du cristal. Tous sont reconnus sur les enregistrements ;
+- **mauvais écran de départ** (demande de l'utilisateur) : sur un Dungeon Select qui n'est pas celui du profil, ou dont le titre n'est pas reconnu, le bot s'arrête en disant depuis quel donjon lancer ce profil ;
+- en attendant une capture de la carte de la **Zone 4**, un titre de carte inconnu est compris comme « Zone 4 » (seul étage du profil sans modèle de titre).
+
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
 - un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;

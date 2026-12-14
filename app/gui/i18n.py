@@ -140,10 +140,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "sec_keys": {"fr": "Touches", "en": "Keys"},
     "sec_interface": {"fr": "Interface", "en": "Interface"},
     "sec_advanced": {"fr": "Avancé", "en": "Advanced"},
-    "f_floors": {"fr": "Étage", "en": "Floor"},
-    "h_floors": {"fr": "Bouton choisi sur l'écran de sélection du donjon.",
-                 "en": "Button picked on the dungeon select screen."},
-    "floor_alt": {"fr": "Alterner B1F et B2F", "en": "Alternate B1F and B2F"},
+    "f_profile": {"fr": "Profil", "en": "Profile"},
+    "h_profile": {"fr": "Le parcours d'un tour. Lance le bot depuis l'écran « Dungeon Select » "
+                        "de ce donjon.",
+                  "en": "The route of one run. Start the bot from this dungeon's "
+                        "« Dungeon Select » screen."},
     "f_chest_opener_slots": {"fr": "Ouvreurs, dans l'ordre", "en": "Openers, in order"},
     "h_chest_opener_slots": {"fr": "Clique les cases dans l'ordre de préférence (re-clic = retirer). "
                                    "Disposition du groupe comme dans le jeu.",

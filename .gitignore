@@ -9,3 +9,4 @@ flammes.tmp
 build/
 dist/
 revive.json
+config.json.bak

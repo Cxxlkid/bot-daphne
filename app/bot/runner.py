@@ -28,6 +28,7 @@ from app.bot.disarm_runner import run_disarm
 from app.bot.flames import Flames
 from app.bot.hotkeys import Hotkeys
 from app.bot.machine import Bot
+from app.bot.profiles import PROFILES
 from app.bot.motion import MotionDetector
 from app.bot.revive_learn import ReviveLearner
 from app.bot.revive_runner import run_revive
@@ -299,8 +300,8 @@ class BotRunner:
         w, h = cap.size
         log.info("Bot lancé%s. Jeu %d×%d.%s", " en OBSERVATION (aucun clic)" if observe else "",
                  w, h, f" Journal : {self.log_path.name}" if self.log_path else "")
-        log.info("Étage(s) %s, ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
-                 cfg.floors, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
+        log.info("Profil « %s », ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
+                 PROFILES[cfg.profile].name, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
         log.info("Cœur : %s ; plus d'ouvreur → fin du tour puis %s.",
                  f"pas d'ouverture sous {cfg.opener_min_heart}, reprise à {cfg.opener_resume_heart}"
                  if cfg.opener_min_heart else "contrôle désactivé",
