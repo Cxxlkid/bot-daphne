@@ -283,5 +283,23 @@ class TestFinitions(unittest.TestCase):
         self.assertEqual(w.vignette.geometry(), w.centralWidget().rect())
 
 
+class TestProfilAffiche(unittest.TestCase):
+    """Le profil en haut du tableau de bord suit les réglages enregistrés
+    (14/12 : il restait sur « Alabaster B1F » alors que le bot farmait le château)."""
+
+    def test_suit_les_reglages(self):
+        w = MainWindow(load_config=lambda: Config(profile="ghost_castle"), save_config=lambda c: None,
+                       manage_placement=False, tray=False, flames_path=None)
+        w.timer.stop()
+        self.addCleanup(w.deleteLater)
+        w.poll()
+        self.assertIn("Ghost Castle", w.profile.currentText())
+        rows = w.settings.rows
+        combo = rows["profile"].widget
+        combo.setCurrentIndex(combo.findData("alabaster_b1f"))
+        self.assertTrue(w.settings.save())
+        self.assertIn("Alabaster", w.profile.currentText())
+
+
 if __name__ == "__main__":
     unittest.main()

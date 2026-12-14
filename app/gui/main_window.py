@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHB
 from app.bot import config as config_mod
 from app.bot.config import Config
 from app.bot.flames import FLAMES_PATH, Flames
+from app.bot.profiles import PROFILES
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
@@ -217,10 +218,12 @@ class MainWindow(QMainWindow):
 
         top = QHBoxLayout()
         top.addWidget(QLabel(tr("profile")))
+        # Affichage seul : le profil se choisit dans Réglages (bot arrêté).
+        # Montre celui du bot en marche, sinon celui des réglages enregistrés.
         self.profile = QComboBox()
-        self.profile.addItem(tr("profile_default"))
-        self.profile.setEnabled(False)          # un seul profil pour l'instant (étape G5)
-        self.profile.setMinimumWidth(260)
+        self.profile.setEnabled(False)
+        self.profile.setMinimumWidth(360)
+        self.profile.setToolTip(tr("profile_where"))
         top.addWidget(self.profile)
         top.addStretch(1)
         if self.observe:
@@ -351,10 +354,19 @@ class MainWindow(QMainWindow):
     def _default_runner(self, cfg: Config, log_dir: Path, log_path: Path) -> BotRunner:
         return BotRunner(cfg, log_dir, observe=self.observe, log_path=log_path)
 
+    def _show_profile(self, alive: bool) -> None:
+        cfg = self.cfg if alive and self.cfg else self.settings.saved_cfg
+        p = PROFILES.get(cfg.profile)
+        name = p.name if p else cfg.profile
+        if self.profile.currentText() != name:
+            self.profile.clear()
+            self.profile.addItem(name)
+
     def running(self) -> bool:
         return self.thread is not None and self.thread.is_alive()
 
     def _settings_saved(self, cfg: Config) -> None:
+        self._show_profile(self.running())
         changed = False
         if cfg.language != i18n.lang():
             i18n.set_lang(cfg.language)
@@ -530,6 +542,7 @@ class MainWindow(QMainWindow):
             self.btn_pause.setIcon(icons.qicon(icon, "text"))
         self.btn_stop.setText(tr("btn_stop", key=keys["stop"]))
         self.btn_start.setEnabled(not alive)
+        self._show_profile(alive)
         self.btn_pause.setEnabled(alive and state != "demarrage")
         self.btn_stop.setEnabled(alive)
         if self.tray is not None:
