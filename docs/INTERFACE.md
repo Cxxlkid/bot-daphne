@@ -360,7 +360,7 @@ Réponses complémentaires (14/12) :
 - en B2F, la Sortie a affiché « The route to the destination cannot be found » : l'utilisateur a fini au clavier ;
 - le menu du cristal d'Alabaster n'a que Return et « Do nothing » : Return ≈ (988, 818), contre (976, 699) au Ghost Castle. Cela confirme qu'il faut le reconnaître par son image.
 
-**Ordre retenu** : système de profils + Ghost Castle d'abord. Les profils Alabaster B2F et B1F → B2F viendront après, s'ils servent.
+**Ordre retenu** (révisé le 14/12) : système de profils + Ghost Castle d'abord, puis **Alabaster B1F → B2F**, que l'utilisateur garde finalement, car le groupe de son frère s'en sortira mieux. Pour ce parcours, il faut aussi chercher l'escalier sur la carte en la faisant glisser.
 
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
