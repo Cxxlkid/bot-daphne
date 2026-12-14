@@ -80,11 +80,13 @@ def cell_has_ink(y: np.ndarray, cell: int) -> bool:
 
 @lru_cache(maxsize=1)
 def load_digits() -> dict[str, np.ndarray]:
+    """Modèles par nom : « 0 » … « 9 », plus des variantes dont le nom
+    commence par le chiffre (« 1u » : le 1 des unités et dizaines, placé
+    autrement que le 1 de « 100 », 14/12 : 81 était lu 83)."""
     out = {}
-    for d in "0123456789":
-        p = DIGIT_DIR / f"{d}.png"
-        if p.exists():
-            out[d] = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+    for p in sorted(DIGIT_DIR.glob("*.png")):
+        if p.stem[:1].isdigit():
+            out[p.stem] = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
     return out
 
 
@@ -123,6 +125,7 @@ def read_number(crop: np.ndarray, templates: dict[str, np.ndarray] | None = None
         if cell > 0 and not cell_has_ink(y, cell):
             break
         d, sc = _best(y, cell, templates if cell < 2 else {k: v for k, v in templates.items() if k == "1"} or templates)
+        d = d[:1]                    # variante « 1u » → « 1 »
         if sc < MIN_SCORE:
             # Douteux : on garde le chiffre le plus ressemblant (remplacer par
             # le chiffre sans modèle a transformé un 9 en 2 le 12/12), et
