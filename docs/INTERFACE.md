@@ -362,6 +362,19 @@ Réponses complémentaires (14/12) :
 
 **Ordre retenu** (révisé le 14/12) : système de profils + Ghost Castle d'abord, puis **Alabaster B1F → B2F**, que l'utilisateur garde finalement, car le groupe de son frère s'en sortira mieux. Pour ce parcours, il faut aussi chercher l'escalier sur la carte en la faisant glisser.
 
+**Réponses du 14/12 (suite)** :
+- **Pétrification** (« Full-Stone ») : même méthode que le poison. On cherche **REINIKUS** chez le 1er healer, puis le 2e, le 3e… (les persos qui ont LATUMOFIS l'ont souvent, mais pas toujours). Si personne ne l'a : la pétrification mène à la mort, donc **on sort tout de suite** (Sortie → cristal → Return) et **on arrête le bot**, avec la raison « pétrification » ;
+- **« The route to the destination cannot be found »** : l'utilisateur ne l'a pas vu de son côté. Le bot **réessaie 2 fois, à 1,5 s d'intervalle**, puis s'arrête avec une erreur ;
+- **carte de B1F** : sa position verticale suit celle du perso (à peu près centrée sur lui). Il faut chercher l'escalier, puis faire glisser la carte vers le haut ou vers le bas.
+
+**Nouveau : vider les inventaires (Ghost Castle)**. Au château, les coffres donnent des objets qui prennent de la place (parchemins, potions…). Chaque perso a 13 emplacements ; quand ils sont pleins, le bot bloquerait. Alabaster n'est pas concerné. Toutes les **5 tours** du château, depuis le Dungeon Select :
+1. clic sur la carte du perso 1 → sa fiche → bouton **Inventory** (en bas à droite) → inventaire → bouton **Item List** ;
+2. l'Item List montre les objets du perso et, en bas, les onglets Storage, Valuables et les 6 persos (2 rangées de 4 : Storage, perso 1, 2, 3 / Valuables, perso 4, 5, 6) ;
+3. cliquer chaque objet **sans « E » jaune à gauche** (non équipé, en pratique les « Consumables »). Il passe en surbrillance orange, et « Selected: N » apparaît ;
+4. bouton **Put in Storage** (celui du milieu ; jamais « Discard ») ;
+5. ne **jamais** toucher aux objets équipés (« E » jaune) ;
+6. onglet du perso suivant, et on recommence. Si **2 persos d'affilée** n'ont rien à vider, on s'arrête : les suivants sont forcément vides.
+
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
 - un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;
