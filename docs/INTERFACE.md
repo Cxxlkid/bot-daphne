@@ -344,6 +344,24 @@ Réponses complémentaires (14/12) :
 - la grande carte s'ouvre toujours au même endroit. Elle déborde un peu vers le bas (on peut la faire glisser), mais l'escalier choisi reste visible ;
 - Alabaster **B2F seul** : la Sortie mène aussi au cristal, donc Return là aussi.
 
+- défaite : après « Rise again », le groupe réapparaît **au même étage**, juste avant le combat perdu.
+
+**Enregistrement Ghost Castle** (`captures/sessions/20261214_162502`, 14/12), positions en référence 1080p :
+- Dungeon Select : bouton Zone 3 ≈ (1115, 480) ;
+- arrivée en Zone 3 face au cristal, sans menu ; minimap ≈ (1800, 73) → grande carte « Zone 3 -Keep 2F- » ;
+- clic sur la porte-escalier ≈ (957, 162) → bouton « Auto Move » ≈ (979, 236), juste sous la case (≈ +22, +74) ;
+- escalier → écran noir (chargement) → Zone 4, exploration normale (coffres, 2 mini-jeux) ;
+- Zone 4 : Sortie → escalier → chargement → Zone 3 devant une porte ; Sortie → au cristal, **le menu s'ouvre tout seul** ; Return ≈ (976, 699), sous 4 lignes « Travel ». La position de Return dépend du nombre de zones : à reconnaître par son image ;
+- Return → écran noir → Dungeon Select du Ghost Castle.
+
+**Enregistrement Alabaster B1F → B2F** (`captures/sessions/20261214_162723`, 14/12) : l'utilisateur juge ce farm difficile (monstres plus forts, morts fréquentes), il servira peu. **Farms principaux : Alabaster B1F et Ghost Castle.** Ce que l'enregistrement montre, pour plus tard :
+- la carte de B1F est **plus grande que l'écran** : il a fallu la faire glisser pour voir l'escalier. Il faudra donc chercher l'icône, et faire glisser la carte si elle n'est pas visible ;
+- en B2F, un piège ou un monstre a **pétrifié** 3 persos (« Full-Stone ») : soin à la main avec REINIKUS. Le bot ne sait soigner que le poison ;
+- en B2F, la Sortie a affiché « The route to the destination cannot be found » : l'utilisateur a fini au clavier ;
+- le menu du cristal d'Alabaster n'a que Return et « Do nothing » : Return ≈ (988, 818), contre (976, 699) au Ghost Castle. Cela confirme qu'il faut le reconnaître par son image.
+
+**Ordre retenu** : système de profils + Ghost Castle d'abord. Les profils Alabaster B2F et B1F → B2F viendront après, s'ils servent.
+
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
 - un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;
