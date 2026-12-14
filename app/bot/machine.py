@@ -32,6 +32,9 @@ BATTLE_BUTTON_RETRY_S = 2.0  # Spd / Auto : vérifier avant de recliquer. Pas de
                              # clics : en embuscade, le jeu ignore Auto tant que l'ennemi agit
                              # (vu le 13/12) ; le garde-fou est la durée max du combat.
 NEW_BATTLE_GAP_S = 10.0      # combat revu après ce délai = nouveau combat
+ROUTE_RETRY_S = 1.5          # « route introuvable » : nouvel essai après…
+ROUTE_MAX_ERRORS = 3         # … et arrêt au 3e message (2 nouveaux essais)
+FAR_CHEST_CLICKS = 2         # étage aux coffres lointains : clics sans bouger = fini
 MAX_NAV_CLICKS = 5           # clics coffre / sortie sans mouvement avant la pause
 MOVING_IDLE_S = 1.0          # immobile depuis moins que ça = le groupe bouge
 MAX_LOADING_S = 45.0
@@ -121,6 +124,8 @@ class Memory:
     last_click: dict[str, float] = field(default_factory=dict)
     clicks_on_screen: dict[str, int] = field(default_factory=dict)
     nav_clicks: int = 0                   # clics coffre/sortie sans mouvement
+    route_msg: bool = False               # message « route introuvable » affiché
+    route_errors: int = 0                 # messages « route introuvable » d'affilée
     floor_clicks: int = 0
     battle_start: float = 0.0
     last_battle_seen: float = -1e9
@@ -370,9 +375,15 @@ class Bot:
         self.seen_poisoned = st.poisoned          # seulement pour l'interface
         if not st.poisoned and not st.stoned:
             self.cure_rounds = 0                  # poison et pierre partis
+        if st.route_error and not self.m.route_msg:   # le message vient d'apparaître
+            self.m.route_msg = True
+            if self._route_error(now):
+                return
+        self.m.route_msg = st.route_error
         # `idle` = temps depuis le dernier VRAI mouvement vu sur la minimap.
         if idle < MOVING_IDLE_S:
             self.m.nav_clicks = 0                 # le groupe bouge
+            self.m.route_errors = 0
         # On compte l'immobilité depuis l'arrivée sur l'écran et depuis notre
         # dernier clic au plus tôt (le groupe met un instant à démarrer).
         waited = min(idle, now - self.m.screen_since, self._since_click("déplacement", now))
@@ -388,6 +399,11 @@ class Bot:
             self.stop("soin seul : plus de poison" if self.stats.poison_cures
                       else "soin seul : aucun poison vu")
             return
+        floor = self.route.current()
+        if (self.m.objective == CHEST and floor is not None and floor.far_chests
+                and self.m.nav_clicks >= FAR_CHEST_CLICKS):
+            self._chests_finished(f"{FAR_CHEST_CLICKS} clics sans bouger, coffres restants trop loin", now)
+            return
         if self.m.nav_clicks >= MAX_NAV_CLICKS:
             self.pause(f"{MAX_NAV_CLICKS} clics {self.m.objective.lower()} sans mouvement", now)
             return
@@ -402,12 +418,37 @@ class Bot:
 
     def _on_no_treasure(self, now: float, st: ScreenState, idle: float) -> None:
         if self.m.objective == CHEST:
-            self.route.chests_done()
-            self.m.objective = self.route.objective()
-            log.info("Plus de coffre (%s) : %s.", self.route.floor or "étage ?",
-                     "direction la sortie" if self.m.objective == EXIT else "direction l'escalier")
-            self.m.nav_clicks = 0
-            self.m.last_click.pop("déplacement", None)
+            self._chests_finished("plus de coffre", now)
+
+    def _chests_finished(self, why: str, now: float) -> None:
+        self.route.chests_done()
+        self.m.objective = self.route.objective()
+        log.info("Coffres finis (%s, %s) : %s.", self.route.floor or "étage ?", why,
+                 "direction la sortie" if self.m.objective == EXIT else "direction l'escalier")
+        self.m.nav_clicks = 0
+        self.m.route_errors = 0
+        self.m.last_click.pop("déplacement", None)
+
+    def _route_error(self, now: float) -> bool:
+        """Message « The route to the destination cannot be found. » après un
+        clic de déplacement. Sur un étage aux coffres lointains, en cherchant
+        un coffre : les coffres sont finis. Sinon : 2 nouveaux essais espacés
+        de 1,5 s, puis arrêt avec erreur. Vrai si l'on a agi."""
+        floor = self.route.current()
+        if self.m.objective == CHEST and floor is not None and floor.far_chests:
+            self._chests_finished("route introuvable vers les coffres restants", now)
+            return True
+        self.m.route_errors += 1
+        if self.m.route_errors >= ROUTE_MAX_ERRORS:
+            self.stop(f"route introuvable ({self.m.objective.lower()}) après "
+                      f"{ROUTE_MAX_ERRORS - 1} nouveaux essais")
+            return True
+        log.warning("Route introuvable (%s) : nouvel essai dans %.1f s.",
+                    self.m.objective.lower(), ROUTE_RETRY_S)
+        # Le prochain clic part ROUTE_RETRY_S après ce message.
+        self.m.last_click["déplacement"] = now + ROUTE_RETRY_S - self.cfg.idle_detect_s
+        self.m.nav_clicks = max(0, self.m.nav_clicks - 1)
+        return True
 
     def _on_battle(self, now: float, st: ScreenState, idle: float) -> None:
         if now - self.m.last_battle_seen > NEW_BATTLE_GAP_S:
@@ -698,6 +739,8 @@ class Bot:
                 self.pause("étage illisible sur la grande carte", now)
                 return
             self.m.objective = self.route.objective()
+            self.m.nav_clicks = 0             # nouvel étage : le clic minimap ne compte pas
+            self.m.route_errors = 0
             log.info("Étage : %s → %s.", self.route.floor, self.m.objective.lower())
         if self.m.objective == STAIRS:
             self._map_stairs(now, st)

@@ -83,6 +83,7 @@ class Sim:
         st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"),
                          flames=flags.get("flames"), poisoned=tuple(flags.get("poisoned", ())),
                          stoned=tuple(flags.get("stoned", ())),
+                         route_error=flags.get("route_error", False),
                          reinikus_box=flags.get("reinikus_box"),
                          spell_box=flags.get("spell_box"), dungeon=dungeon,
                          map_title=flags.get("map_title"),
@@ -637,6 +638,51 @@ class TestVidage(unittest.TestCase):
         s = Sim()
         s.run(Screen.DUNGEON_SELECT, 1)
         self.assertEqual(s.act.names(), ["étage"])
+
+
+class TestRouteIntrouvable(unittest.TestCase):
+    """« The route to the destination cannot be found. » (Zone 4, 14/12)."""
+
+    def zone4(self):
+        s = Sim(Config(profile="ghost_castle"))
+        s.bot.cleaned_run = 0
+        s.run(Screen.DUNGEON_SELECT, 1)
+        s.run(Screen.LOADING, 1)
+        s.run(Screen.EXPLORATION, 4)
+        s.run(Screen.MAP, 1, map_title="map_zone4")
+        s.run(Screen.EXPLORATION, 4)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+        return s
+
+    def test_zone4_route_introuvable_coffres_finis(self):
+        s = self.zone4()
+        s.run(Screen.EXPLORATION, 1, route_error=True)
+        self.assertEqual(s.bot.m.objective, "SORTIE")
+        s.run(Screen.EXPLORATION, 4)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        self.assertIsNone(s.bot.paused)
+
+    def test_zone4_deux_clics_sans_bouger(self):
+        s = self.zone4()
+        s.run(Screen.EXPLORATION, 3.5)               # 2e clic coffre
+        self.assertEqual(s.act.names().count("icône coffre"), 2)
+        s.run(Screen.EXPLORATION, 3.5)               # toujours immobile : coffres finis
+        self.assertEqual(s.bot.m.objective, "SORTIE")
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+
+    def test_ailleurs_deux_essais_puis_arret(self):
+        s = Sim()                                    # Alabaster B1F
+        s.run(Screen.EXPLORATION, 4)
+        self.assertEqual(s.act.names(), ["icône coffre"])
+        s.run(Screen.EXPLORATION, 0.5, route_error=True)
+        s.run(Screen.EXPLORATION, 1.5)               # nouvel essai 1,5 s après
+        self.assertEqual(s.act.names().count("icône coffre"), 2)
+        s.run(Screen.EXPLORATION, 0.5, route_error=True)
+        s.run(Screen.EXPLORATION, 1.5)
+        self.assertEqual(s.act.names().count("icône coffre"), 3)
+        self.assertIsNone(s.bot.stopped)
+        s.run(Screen.EXPLORATION, 0.5, route_error=True)
+        self.assertIn("route introuvable", s.bot.stopped)
 
 
 if __name__ == "__main__":

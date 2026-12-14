@@ -67,6 +67,7 @@ SOURCES = {
     "crystal_return": GC / "00063_screen.jpg",
     "reinikus": AL / "00112_click.jpg",
     "stone_icon": AL / "00098_screen.jpg",
+    "route_not_found": REF / "41_route_introuvable.webp",
     "inv_title": INV / "00008_screen.jpg",
     "item_list_title": INV / "00010_screen.jpg",
     "item_info": INV / "00010_screen.jpg",

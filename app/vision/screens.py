@@ -58,6 +58,7 @@ class ScreenState:
     flames: int | None = None        # défaite : flammes allumées
     poisoned: tuple[int, ...] = ()   # exploration / fenêtre du sort : cases empoisonnées
     stoned: tuple[int, ...] = ()     # exploration / fenêtre du sort : cases pétrifiées
+    route_error: bool = False        # exploration : « The route … cannot be found. »
     spell_box: Box | None = None     # liste des sorts : LATUMOFIS trouvé ici
     reinikus_box: Box | None = None  # liste des sorts : REINIKUS trouvé ici
     dungeon: str | None = None       # Dungeon Select : modèle du titre reconnu (dungeon_…)
@@ -88,6 +89,8 @@ class ScreenState:
             extra += f" (poison : {', '.join(map(str, self.poisoned))})"
         if self.stoned:
             extra += f" (pierre : {', '.join(map(str, self.stoned))})"
+        if self.route_error:
+            extra += " (route introuvable)"
         return f"{self.screen.value}{extra}"
 
 
@@ -211,7 +214,8 @@ def classify(frame: np.ndarray) -> ScreenState:
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
         return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)),
-                           stoned=tuple(stoned_slots(frame)))
+                           stoned=tuple(stoned_slots(frame)),
+                           route_error=ok("route_not_found"))
     if ok("map_close") and ok("map_floors"):
         targets = {}
         for n in MAP_ICONS:

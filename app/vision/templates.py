@@ -165,6 +165,9 @@ T = {
     # sorts, et icône de pierre grise à côté du cœur d'un perso pétrifié.
     "reinikus":          Template("reinikus",          Box("center", 48, -8, 88, 22)),
     "stone_icon":        Template("stone_icon",        Box("center", -155, 415, 23, 22), 0.9),
+    # Message « The route to the destination cannot be found. » (capture du 14/12,
+    # Zone 4 : coffres restants inaccessibles), au centre de l'exploration.
+    "route_not_found":   Template("route_not_found",   Box("center", -230, 16, 460, 32)),
     "inv_title":         Template("inv_title",         Box("top_center", -52, 124, 104, 28)),
     "item_list_title":   Template("item_list_title",   Box("top_center", -50, 72, 100, 28)),
     "item_info":         Template("item_info",         Box("center", 231, -95, 24, 24), 0.75),

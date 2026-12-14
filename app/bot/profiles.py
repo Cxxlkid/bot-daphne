@@ -27,6 +27,9 @@ class Floor:
     map_title: str | None        # modèle du titre de la grande carte (map_…)
     chests: bool                 # on y vide les coffres
     stairs: str | None = None    # modèle de l'icône d'escalier vers l'étage suivant
+    # Coffres restants trop loin (Zone 4, 14/12) : « route introuvable » ou
+    # 2 clics sur l'icône coffre sans bouger = coffres de l'étage finis.
+    far_chests: bool = False
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,7 @@ PROFILES: dict[str, Profile] = {p.id: p for p in (
     Profile("ghost_castle", "Ghost Castle of the Northcleft — Zone 3 → 4", "dungeon_ghost",
             L.GHOST_ZONE3,
             (Floor("Zone 3", "map_zone3", chests=False, stairs="stairs_zone3"),
-             Floor("Zone 4", "map_zone4", chests=True)),
+             Floor("Zone 4", "map_zone4", chests=True, far_chests=True)),
             clear_inventory_every=5),
 )}
 DEFAULT_PROFILE = "alabaster_b1f"
@@ -88,14 +91,14 @@ class Route:
         self.returning = False
         self.floor = self.profile.floors[0].key
 
-    def _floor(self) -> Floor | None:
+    def current(self) -> Floor | None:
         return next((f for f in self.profile.floors if f.key == self.floor), None)
 
     def objective(self) -> str:
         """Ce qu'il faut faire sur l'étage courant."""
         if self.returning:
             return EXIT
-        f = self._floor()
+        f = self.current()
         if f is None:
             return LOCATE
         if f.chests and f.key not in self.done:
@@ -132,5 +135,5 @@ class Route:
         return False
 
     def stairs_icon(self) -> str | None:
-        f = self._floor()
+        f = self.current()
         return f.stairs if f else None
