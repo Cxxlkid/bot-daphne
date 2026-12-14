@@ -339,6 +339,11 @@ Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<th�
 - **parcours Ghost Castle** : bouton Zone 3 → escalier proche du cristal → Zone 4 : coffres → Sortie (mène à l'escalier qui redescend) → Zone 3 : Sortie (mène au cristal) → Return ;
 - **parcours Alabaster B1F → B2F** : coffres de B1F → escalier vers B2F (par la carte) → coffres de B2F → Sortie (mène au cristal) → Return.
 
+Réponses complémentaires (14/12) :
+- Zone 3 : l'escalier vers la Zone 4 est la **porte avec une flèche, en haut au centre** de la carte ;
+- la grande carte s'ouvre toujours au même endroit. Elle déborde un peu vers le bas (on peut la faire glisser), mais l'escalier choisi reste visible ;
+- Alabaster **B2F seul** : la Sortie mène aussi au cristal, donc Return là aussi.
+
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
 - un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;
