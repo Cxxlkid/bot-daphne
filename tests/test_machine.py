@@ -82,6 +82,8 @@ class Sim:
             if screen == Screen.DUNGEON_SELECT else None
         st = ScreenState(screen, spd_on=flags.get("spd"), auto_on=flags.get("auto"),
                          flames=flags.get("flames"), poisoned=tuple(flags.get("poisoned", ())),
+                         stoned=tuple(flags.get("stoned", ())),
+                         reinikus_box=flags.get("reinikus_box"),
                          spell_box=flags.get("spell_box"), dungeon=dungeon,
                          map_title=flags.get("map_title"),
                          map_targets=dict(flags.get("map_targets", {})),

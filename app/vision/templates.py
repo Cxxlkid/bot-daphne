@@ -161,6 +161,10 @@ T = {
     # Vidage des inventaires (Ghost Castle) : fiche d'un perso onglet
     # Inventory (titre « Inventory »), fenêtre « Item List », icône « (i) » au
     # bout de chaque ligne d'objet, bouton « Put in Storage ».
+    # Pétrification (Alabaster B2F, 14/12) : sort REINIKUS dans la liste des
+    # sorts, et icône de pierre grise à côté du cœur d'un perso pétrifié.
+    "reinikus":          Template("reinikus",          Box("center", 48, -8, 88, 22)),
+    "stone_icon":        Template("stone_icon",        Box("center", -155, 415, 23, 22), 0.9),
     "inv_title":         Template("inv_title",         Box("top_center", -52, 124, 104, 28)),
     "item_list_title":   Template("item_list_title",   Box("top_center", -50, 72, 100, 28)),
     "item_info":         Template("item_info",         Box("center", 231, -95, 24, 24), 0.75),

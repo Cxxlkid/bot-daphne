@@ -145,6 +145,12 @@ SPELL_TARGETS = {
     1 + col + 3 * row: Box("center", _POP_X[col] - 50, _POP_Y[row] - 20, 100, 40)
     for row in range(2) for col in range(3)
 }
+# Pétrification : zone élargie autour du cœur où apparaît l'icône de pierre
+# (à gauche du cœur, un peu plus haut que la zone du poison).
+STONE_ZONES = {
+    1 + col + 3 * row: Box("bottom_center", 18 + 194 * (col - 1), -250 + 121 * row, 72, 40)
+    for row in range(2) for col in range(3)
+}
 SPELL_TARGET_ICONS = {
     1 + col + 3 * row: Box("center", _POP_X[col] + 35, _POP_Y[row] - 44, 60, 30)
     for row in range(2) for col in range(3)

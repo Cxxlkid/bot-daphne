@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 from app.core import layout as L
-from app.vision.templates import roi_at_ref
+from app.vision.templates import find, roi_at_ref
 
 POISON_MIN_PX = 60           # pixels violets (échelle 1080p) : icône ~130–170, carte normale < 25
 
@@ -29,3 +29,22 @@ def poisoned_slots(frame: np.ndarray, boxes: dict | None = None) -> list[int]:
     """Cases (1 à 6) des persos empoisonnés. `boxes` : zones des icônes
     (par défaut la barre du bas ; L.SPELL_TARGET_ICONS pour la fenêtre d'un sort)."""
     return [s for s in range(1, 7) if purple_px(frame, s, boxes) >= POISON_MIN_PX]
+
+
+# Pétrification (« Full-Stone », 14/12) : icône de pierre grise à côté du cœur
+# sur la barre du bas ; dans la fenêtre d'un sort, la carte du perso pétrifié
+# devient gris clair (médiane ~50 contre ~10 pour une carte normale).
+STONE_TARGET_MEDIAN = 30
+
+
+def stoned_slots(frame: np.ndarray) -> list[int]:
+    return [s for s in range(1, 7) if find(frame, "stone_icon", L.STONE_ZONES[s])[1] is not None]
+
+
+def stoned_targets(frame: np.ndarray) -> list[int]:
+    out = []
+    for s in range(1, 7):
+        roi = roi_at_ref(frame, L.SPELL_TARGETS[s])
+        if roi.size and np.median(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)) >= STONE_TARGET_MEDIAN:
+            out.append(s)
+    return out

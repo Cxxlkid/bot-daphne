@@ -30,6 +30,7 @@ class Stats:
     revive_fails: int = 0           # clics ratés (≈ 180 PV du perso principal chacun)
     revives_missed: int = 0         # compagnons restés morts
     poison_cures: int = 0           # persos soignés du poison (LATUMOFIS)
+    stone_cures: int = 0            # persos soignés de la pétrification (REINIKUS)
     inventory_cleanups: int = 0     # vidages des inventaires (Ghost Castle)
     items_stored: int = 0           # objets rangés dans le Storage
     flames_used: list[str] = field(default_factory=list)       # heure de chaque Rise again

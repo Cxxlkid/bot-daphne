@@ -392,7 +392,11 @@ Réponses sur le vidage (14/12) : le stockage a une limite théorique. **Stockag
 - `app/bot/profiles.py` : 3 profils (Alabaster B1F, Alabaster B2F, Ghost Castle Zone 3 → 4) et `Route`, qui suit l'étage courant, les étages vidés, l'aller et le retour. Liste « Profil » dans Réglages. Migration de `config.json` (copie `config.json.bak`) ;
 - nouveaux modèles : titres des donjons, titres de carte (Zone 3, Alabaster B1F/B2F), porte-escalier de la Zone 3, « Auto-Move », « Return » du cristal. Tous sont reconnus sur les enregistrements ;
 - **mauvais écran de départ** (demande de l'utilisateur) : sur un Dungeon Select qui n'est pas celui du profil, ou dont le titre n'est pas reconnu, le bot s'arrête en disant depuis quel donjon lancer ce profil ;
-- en attendant une capture de la carte de la **Zone 4**, un titre de carte inconnu est compris comme « Zone 4 » (seul étage du profil sans modèle de titre).
+- carte de la **Zone 4** reconnue par son titre (capture de l'utilisateur) ; un titre inconnu met le bot en pause.
+
+**Fait ensuite le 14/12** (étapes 3 et 4) :
+- **vidage des inventaires** (profil Ghost Castle, au lancement puis tous les 5 tours) : `app/vision/inventory.py` lit l'Item List ligne par ligne. Les lignes sont repérées par l'icône (i), le « E » jaune marque un objet équipé et le fond orange un objet sélectionné. Le bot sélectionne seulement les lignes sans E, clique « Put in Storage » quand son image est visible (jamais Discard), puis passe au perso suivant par les onglets. Il s'arrête après 2 persos vides d'affilée. Si « Put in Storage » ne change rien en 4 s, ou si un écran inattendu dure 8 s, le bot s'arrête (stockage plein ?). Le tout a été vérifié sur l'enregistrement `20261214_165440`, sélection comprise ;
+- **pétrification** : l'icône de pierre se lit sur la barre du bas (score ≥ 0,97 ; le cœur normal reste vers 0,77), et les cartes pétrifiées s'éclaircissent dans la fenêtre du sort. La pierre passe avant le poison. Le soin suit le même chemin que le poison, avec REINIKUS et les healers les uns après les autres. Si personne ne soigne, le bot abandonne le tour, prend la Sortie, puis le cristal et Return, et s'arrête sur le Dungeon Select avec la cause « pétrification ». Vérifié sur l'enregistrement `20261214_162723` (images 88–113).
 
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;

@@ -18,7 +18,7 @@ from app.core.layout import (CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
 from app.vision.disarm_gauge import read_gauge
 from app.vision.inventory import PUT_REGION, ItemRow, read_rows
 from app.vision.spells import find_spell
-from app.vision.status import poisoned_slots
+from app.vision.status import poisoned_slots, stoned_slots, stoned_targets
 from app.vision.templates import T, find, match, roi_at_ref
 
 
@@ -57,7 +57,9 @@ class ScreenState:
     auto_on: bool | None = None
     flames: int | None = None        # défaite : flammes allumées
     poisoned: tuple[int, ...] = ()   # exploration / fenêtre du sort : cases empoisonnées
+    stoned: tuple[int, ...] = ()     # exploration / fenêtre du sort : cases pétrifiées
     spell_box: Box | None = None     # liste des sorts : LATUMOFIS trouvé ici
+    reinikus_box: Box | None = None  # liste des sorts : REINIKUS trouvé ici
     dungeon: str | None = None       # Dungeon Select : modèle du titre reconnu (dungeon_…)
     map_title: str | None = None     # grande carte : modèle du titre reconnu (map_…)
     map_targets: dict[str, Box] = field(default_factory=dict)   # carte : icônes trouvées
@@ -71,7 +73,8 @@ class ScreenState:
         elif self.screen == Screen.DEFEAT:
             extra = f" ({self.flames} flamme(s))"
         elif self.screen == Screen.SPELL_LIST:
-            extra = " (LATUMOFIS visible)" if self.spell_box else ""
+            extra = (" (LATUMOFIS visible)" if self.spell_box else "") + \
+                (" (REINIKUS visible)" if self.reinikus_box else "")
         elif self.screen == Screen.MAP:
             extra = f" ({self.map_title or 'étage ?'}"
             extra += (", " + ", ".join(sorted(self.map_targets)) if self.map_targets else "") + ")"
@@ -83,6 +86,8 @@ class ScreenState:
             extra = f" ({self.dungeon})"
         if self.poisoned:
             extra += f" (poison : {', '.join(map(str, self.poisoned))})"
+        if self.stoned:
+            extra += f" (pierre : {', '.join(map(str, self.stoned))})"
         return f"{self.screen.value}{extra}"
 
 
@@ -162,7 +167,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     # Soin du poison : fenêtre du sort, puis fiche du perso (liste des sorts ou non).
     if ok("spell_cost") and ok("spell_close"):
         return ScreenState(Screen.SPELL_TARGET, sc,
-                           poisoned=tuple(poisoned_slots(frame, SPELL_TARGET_ICONS)))
+                           poisoned=tuple(poisoned_slots(frame, SPELL_TARGET_ICONS)),
+                           stoned=tuple(stoned_targets(frame)))
     if ok("item_list_title"):
         _, put = find(frame, "put_in_storage", PUT_REGION)
         return ScreenState(Screen.ITEM_LIST, sc, items=tuple(read_rows(frame)), button=put)
@@ -172,7 +178,9 @@ def classify(frame: np.ndarray) -> ScreenState:
         if ok("spell_list"):
             score, box = find_spell(frame)
             sc["latumofis"] = round(score, 3)
-            return ScreenState(Screen.SPELL_LIST, sc, spell_box=box)
+            score, rbox = find_spell(frame, "reinikus", level1_only=False)
+            sc["reinikus"] = round(score, 3)
+            return ScreenState(Screen.SPELL_LIST, sc, spell_box=box, reinikus_box=rbox)
         return ScreenState(Screen.CHAR_SHEET, sc)
     if ok("who_title") or ok("who_close") and s("who_title") > 0.5:
         return ScreenState(Screen.WHO_OPENS, sc)
@@ -202,7 +210,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("no_treasure"):
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
-        return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)))
+        return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)),
+                           stoned=tuple(stoned_slots(frame)))
     if ok("map_close") and ok("map_floors"):
         targets = {}
         for n in MAP_ICONS:

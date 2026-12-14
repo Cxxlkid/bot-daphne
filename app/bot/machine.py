@@ -50,6 +50,8 @@ MAX_HEART_DROP = 15          # baisse plus forte entre deux coffres = lecture in
 CURE_CHECK_S = 2.5           # après le clic sur un perso : l'icône met un instant à partir
 CURE_MAX_TRIES = 2           # clics sur un même perso avant la pause (MP du healer ?)
 CURE_MAX_S = 150.0           # soin complet (fiche → sort → cible → retour) au-delà : pause
+POISON, STONE = "poison", "pétrification"
+SPELLS = {POISON: "LATUMOFIS", STONE: "REINIKUS"}
 CURE_MAX_ROUNDS = 2          # soins faits mais toujours empoisonné en exploration : pause
 # Liste des sorts : elle s'ouvre en BAS, et LATUMOFIS est tout en haut chez
 # kawarimono (test du 13/12 : 20 crans n'ont remonté que ~5 lignes). On
@@ -80,9 +82,10 @@ class Actuator(Protocol):
 
 @dataclass
 class Cure:
-    """Soin du poison en cours."""
+    """Soin en cours : poison (LATUMOFIS) ou pétrification (REINIKUS)."""
     started: float
-    seen: tuple[int, ...]                 # cases empoisonnées vues en exploration
+    seen: tuple[int, ...]                 # cases atteintes vues en exploration
+    kind: str = POISON                    # POISON ou STONE
     done: bool = False                    # plus personne d'empoisonné dans la fenêtre du sort
     cured: set[int] = field(default_factory=set)
     target_clicks: dict[int, int] = field(default_factory=dict)
@@ -158,6 +161,7 @@ class Bot:
         self.cure: Cure | None = None     # soin du poison en cours
         self.cure_rounds = 0              # soins terminés sans que le poison parte
         self.seen_poisoned: tuple[int, ...] = ()   # dernières cases empoisonnées vues (interface)
+        self.stone_exit = False           # pétrification sans soin possible : on sort puis arrêt
         self.cure_only = False            # test : soigner puis s'arrêter, sans bouger
         self.no_opener = False            # plus d'ouvreur : finir le tour sans ouvrir
         self.resume_at: float | None = None   # attente de fortitude : reprise automatique
@@ -273,8 +277,11 @@ class Bot:
             return
 
         if self.cure and now - self.cure.started > CURE_MAX_S:
-            self.pause(f"soin du poison pas terminé en {CURE_MAX_S:.0f} s", now)
-            self.cure = None
+            if self.cure.kind == STONE:
+                self._stone_exit("soin pas terminé à temps", now)
+            else:
+                self.pause(f"soin du poison pas terminé en {CURE_MAX_S:.0f} s", now)
+                self.cure = None
             return
         if st.screen != self.m.screen:
             self._enter(st.screen, now)
@@ -336,6 +343,9 @@ class Bot:
             self.stop(f"mauvais écran de départ : le profil « {self.profile.name} » se lance "
                       f"depuis le Dungeon Select de {want} (écran affiché : {seen})")
             return
+        if self.stone_exit:
+            self.stop("pétrification : personne n'a pu soigner, groupe sorti du donjon")
+            return
         if self.clean is not None and self.clean.finished:
             self._end_clean(now)
         if self._clean_due():
@@ -358,8 +368,8 @@ class Bot:
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
         self.seen_poisoned = st.poisoned          # seulement pour l'interface
-        if not st.poisoned:
-            self.cure_rounds = 0                  # le poison est parti
+        if not st.poisoned and not st.stoned:
+            self.cure_rounds = 0                  # poison et pierre partis
         # `idle` = temps depuis le dernier VRAI mouvement vu sur la minimap.
         if idle < MOVING_IDLE_S:
             self.m.nav_clicks = 0                 # le groupe bouge
@@ -368,8 +378,11 @@ class Bot:
         waited = min(idle, now - self.m.screen_since, self._since_click("déplacement", now))
         if waited < self.cfg.idle_detect_s:
             return
-        if st.poisoned and self.cfg.cure_poison:
-            self._start_cure(now, st)
+        if st.stoned and not self.stone_exit:
+            self._start_cure(now, st, STONE)      # la pierre d'abord : elle tue
+            return
+        if st.poisoned and self.cfg.cure_poison and not self.stone_exit:
+            self._start_cure(now, st, POISON)
             return
         if self.cure_only:
             self.stop("soin seul : plus de poison" if self.stats.poison_cures
@@ -736,18 +749,23 @@ class Bot:
         return "reprise vers " + time.strftime("%H:%M", time.localtime(t + w)) if w else "pas d'attente"
 
     # ------------------------------------------------------------- poison
-    def _start_cure(self, now: float, st: ScreenState) -> None:
-        """Exploration, groupe arrêté, quelqu'un d'empoisonné : on ouvre la
-        fiche du healer (clic sur sa carte en bas)."""
+    def _start_cure(self, now: float, st: ScreenState, kind: str = POISON) -> None:
+        """Exploration, groupe arrêté, quelqu'un d'empoisonné ou pétrifié : on
+        ouvre la fiche du healer (clic sur sa carte en bas)."""
+        slots = st.stoned if kind == STONE else st.poisoned
         if self.cure_rounds >= CURE_MAX_ROUNDS:
-            self.pause(f"poison toujours là après {CURE_MAX_ROUNDS} soins "
-                       f"(case(s) {', '.join(map(str, st.poisoned))})", now)
+            msg = (f"{kind} toujours là après {CURE_MAX_ROUNDS} soins "
+                   f"(case(s) {', '.join(map(str, slots))})")
+            if kind == STONE:
+                self._stone_exit(msg, now)
+            else:
+                self.pause(msg, now)
             return
         if self.cure is None:
-            self.cure = Cure(started=now, seen=st.poisoned)
-            log.warning("POISON : case(s) %s empoisonnée(s) → soin par la case %d (LATUMOFIS).",
-                        ", ".join(map(str, st.poisoned)), self._healer())
-            self.incident("poison")
+            self.cure = Cure(started=now, seen=slots, kind=kind)
+            log.warning("%s : case(s) %s → soin par la case %d (%s).", kind.upper(),
+                        ", ".join(map(str, slots)), self._healer(), SPELLS[kind])
+            self.incident(kind)
         h = self._healer()
         self._try_click(f"carte healer {h}", L.HUD_CARDS[h], now)
 
@@ -759,11 +777,14 @@ class Bot:
         et on recommence avec le suivant de la liste ; pause s'il n'y en a plus."""
         c = self.cure
         c.tried.append(f"case {self._healer()} : {why}")
-        self.stats.error(f"poison : healer case {self._healer()} : {why}")
+        self.stats.error(f"{c.kind} : healer case {self._healer()} : {why}")
         if c.healer_pos + 1 >= len(self.cfg.healer_slots):
-            self.pause("poison pas soigné, plus de healer possible ("
-                       + " ; ".join(c.tried) + ")", now)
-            self.cure = None
+            msg = f"{c.kind} pas soigné, plus de healer possible (" + " ; ".join(c.tried) + ")"
+            if c.kind == STONE:
+                self._stone_exit(msg, now)
+            else:
+                self.pause(msg, now)
+                self.cure = None
             return
         c.healer_pos += 1
         log.warning("  case %d : %s → healer suivant, case %d.",
@@ -784,13 +805,28 @@ class Bot:
             self.cure = c
             return
         if c.done:
-            self.stats.poison_cures += len(c.cured)
+            if c.kind == STONE:
+                self.stats.stone_cures += len(c.cured)
+            else:
+                self.stats.poison_cures += len(c.cured)
             self.cure_rounds += 1
-            log.info("Poison soigné (case(s) %s).", ", ".join(map(str, sorted(c.cured))) or "—")
+            log.info("%s soigné(e) (case(s) %s).", c.kind.capitalize(),
+                     ", ".join(map(str, sorted(c.cured))) or "—")
         else:
             self.cure_rounds += 1
-            log.warning("Retour en exploration avant la fin du soin du poison.")
-            self.stats.error("soin du poison interrompu")
+            log.warning("Retour en exploration avant la fin du soin (%s).", c.kind)
+            self.stats.error(f"soin ({c.kind}) interrompu")
+
+    def _stone_exit(self, why: str, now: float) -> None:
+        """Pétrification que personne ne soigne : elle tue. On abandonne le
+        tour, on sort par la Sortie (→ cristal → Return), puis arrêt du bot."""
+        log.error("PÉTRIFICATION non soignée (%s) : sortie immédiate puis arrêt.", why)
+        self.stats.error(f"pétrification : {why}")
+        self.cure = None
+        self.stone_exit = True
+        self.route.returning = True
+        self.m.objective = EXIT
+        self.m.nav_clicks = 0
 
     def _esc(self, now: float) -> None:
         """Échap (fermer une fenêtre), avec garde-fou."""
@@ -822,23 +858,26 @@ class Bot:
             self._esc(now)
             return
         c = self.cure
-        if st.spell_box is not None:
+        spell = SPELLS[c.kind]
+        box = st.reinikus_box if c.kind == STONE else st.spell_box
+        if box is not None:
             # Cliqué mais pas de fenêtre de cible : sort grisé, MP insuffisants.
             if c.spell_clicks >= SPELL_MAX_CLICKS:
-                if self._since_click("LATUMOFIS", now) >= SPELL_NO_TARGET_S:
-                    self._next_healer("LATUMOFIS ne s'ouvre pas (MP ?)", now)
+                if self._since_click(spell, now) >= SPELL_NO_TARGET_S:
+                    self._next_healer(f"{spell} ne s'ouvre pas (MP ?)", now)
                 return
-            if self._since_click("LATUMOFIS", now) < SPELL_NO_TARGET_S:
+            if self._since_click(spell, now) < SPELL_NO_TARGET_S:
                 return
             c.spell_clicks += 1
-            self.act.click("LATUMOFIS", st.spell_box)
-            self.m.last_click["LATUMOFIS"] = now
+            self.act.click(spell, box)
+            self.m.last_click[spell] = now
             return
         # Pas visible : on fait défiler la liste (haut, puis bas).
         if self._since_click("molette", now) < SCROLL_EVERY_S:
             return
         if c.scrolls >= SCROLL_TOTAL_STEPS:
-            self._next_healer("LATUMOFIS niveau 1 introuvable", now)
+            self._next_healer("LATUMOFIS niveau 1 introuvable" if c.kind == POISON
+                              else "REINIKUS introuvable", now)
             return
         c.scrolls += 1
         notches = SCROLL_NOTCHES if c.scrolls <= SCROLL_UP_STEPS else -SCROLL_NOTCHES
@@ -852,16 +891,17 @@ class Bot:
         c = self.cure
         if self._since_click("cible", now) < CURE_CHECK_S:
             return
-        if not st.poisoned:
+        hit = st.stoned if c.kind == STONE else st.poisoned
+        if not hit:
             c.done = True
             c.cured |= set(c.target_clicks)
-            log.info("  plus personne d'empoisonné : fermeture (Échap ×2).")
+            log.info("  plus personne d'atteint (%s) : fermeture (Échap ×2).", c.kind)
             self._esc(now)
             return
-        slot = st.poisoned[0]
+        slot = hit[0]
         n = c.target_clicks.get(slot, 0)
         if n >= CURE_MAX_TRIES:
-            self._next_healer(f"case {slot} toujours empoisonnée après {n} sorts (MP ?)", now)
+            self._next_healer(f"case {slot} toujours atteinte après {n} sorts (MP ?)", now)
             return
         c.target_clicks[slot] = n + 1
         self.act.click(f"soigner case {slot}", L.SPELL_TARGETS[slot])
