@@ -320,6 +320,17 @@ Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<th�
 4. Changer de profil seulement bot arrêté (comme les réglages) : proposé.
 5. Migration : le `config.json` actuel devient le profil « Alabaster Wolf Den — B1F » automatiquement, avec une copie de sauvegarde.
 
+**Décisions du 14/12** (test Vérification en jeu : OK, tous les écrans reconnus, parfois 1–2 images de retard ; Récap OK) :
+- un profil = **un parcours** (l'endroit farmé). Tous les autres réglages restent **communs** ;
+- les profils sont **écrits par le développeur** et livrés avec l'appli. Dans la fenêtre, on ne fait que **choisir** (bot arrêté). Pas d'éditeur de parcours pour l'instant ;
+- migration : `config.json` → profil « Alabaster Wolf Den — B1F », avec une copie de sauvegarde ;
+- profils voulus :
+  1. Alabaster Wolf Den — B1F (existe) ;
+  2. Alabaster Wolf Den — B2F (2e bouton, déjà mesuré) ;
+  3. Alabaster Wolf Den — B1F puis B2F : coffres de B1F, escalier vers B2F, coffres de B2F, sortie avec l'outil de téléportation ;
+  4. Ghost Castle of the Northcleft : TP de l'étage 3, escalier tout proche vers l'étage 4, tous les coffres, retour au TP de l'étage 3 pour sortir.
+- les profils 3 et 4 demandent d'apprendre l'escalier, le changement d'étage et la téléportation : **enregistrement en jeu** par l'utilisateur avant de concevoir.
+
 ### 3. G6 : séance longue lancée depuis la fenêtre (≥ 1 h)
 
 C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœurs, poison), bandeau sur une pause involontaire, carte Rythme après 5 min, notification Windows. Jeu sur l'écran principal, fenêtre sur le 2e écran, **sans jouer pendant ce temps** (le bot prend la souris).
