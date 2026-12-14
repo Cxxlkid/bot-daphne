@@ -18,6 +18,7 @@ from app.bot.machine import CHEST, EXIT, Bot  # noqa: E402
 from app.bot.stats import Stats  # noqa: E402
 from app.core import layout as L  # noqa: E402
 from app.vision.hearts import HeartReading  # noqa: E402
+from app.vision.inventory import ItemRow  # noqa: E402
 from app.vision.screens import Screen, ScreenState  # noqa: E402
 
 DT = 0.1
@@ -84,7 +85,7 @@ class Sim:
                          spell_box=flags.get("spell_box"), dungeon=dungeon,
                          map_title=flags.get("map_title"),
                          map_targets=dict(flags.get("map_targets", {})),
-                         button=flags.get("button"))
+                         button=flags.get("button"), items=tuple(flags.get("items", ())))
         end = self.t + seconds
         while self.t < end - 1e-9:
             if moving:
@@ -452,7 +453,9 @@ class TestProfils(unittest.TestCase):
     RETURN = L.CRYSTAL_MENU
 
     def ghost(self):
-        return Sim(Config(profile="ghost_castle"))
+        s = Sim(Config(profile="ghost_castle"))
+        s.bot.cleaned_run = 0          # vidage du lancement déjà fait (testé à part)
+        return s
 
     def test_mauvais_donjon_arrete_le_bot(self):
         s = self.ghost()
@@ -481,7 +484,7 @@ class TestProfils(unittest.TestCase):
         s.run(Screen.LOADING, 2)
         s.run(Screen.EXPLORATION, 3.5)              # nouvel étage : on lit la carte
         self.assertEqual(s.act.names()[-1], "minimap")
-        s.run(Screen.MAP, 1)                         # titre de la Zone 4 inconnu
+        s.run(Screen.MAP, 1, map_title="map_zone4")
         self.assertEqual(s.bot.route.floor, "Zone 4")
         self.assertEqual(s.act.names()[-1], "touche esc")
         s.run(Screen.EXPLORATION, 3.5)
@@ -537,6 +540,101 @@ class TestProfils(unittest.TestCase):
         self.assertEqual(s.act.names()[-1], "icône coffre")
         s.run(Screen.MAP, 1, map_title="map_alabaster_b1f")
         self.assertEqual(s.act.names()[-1], "touche esc")
+
+
+def rows(equipped: int, free: int, selected: int = 0) -> tuple[ItemRow, ...]:
+    """Lignes de l'Item List : `equipped` équipées puis `free` non équipées,
+    dont les `selected` premières en orange."""
+    out = [ItemRow(-300 + 58 * i, True, False) for i in range(equipped)]
+    out += [ItemRow(-300 + 58 * (equipped + i), False, i < selected) for i in range(free)]
+    return tuple(out)
+
+
+class TestVidage(unittest.TestCase):
+    """Vidage des inventaires au Ghost Castle (au lancement, puis tous les 5 tours)."""
+    PUT = L.ITEM_LIST_CLOSE      # position quelconque : le bouton vient de l'écran
+
+    def setUp(self):
+        self.s = Sim(Config(profile="ghost_castle"))
+        self.clicked = []
+        act = self.s.act
+
+        def click(name, box):
+            self.clicked.append((name, box))
+            act.actions.append((act.now, name))
+        act.click = click
+
+    def item_list(self, equipped, free, selected=0, seconds=1.0):
+        put = self.PUT if selected else None
+        self.s.run(Screen.ITEM_LIST, seconds, items=rows(equipped, free, selected), button=put)
+
+    def ouvre_la_liste(self):
+        s = self.s
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names(), ["perso 1"])
+        s.run(Screen.CHAR_SHEET, 1)
+        self.assertEqual(s.act.names()[-1], "onglet Inventory")
+        s.run(Screen.INVENTORY, 1)
+        self.assertEqual(s.act.names()[-1], "Item List")
+
+    def test_vidage_au_lancement(self):
+        s = self.s
+        self.ouvre_la_liste()
+        # Perso 1 : 2 objets à ranger, sélectionnés un par un.
+        self.item_list(6, 2, 0)
+        self.assertEqual(s.act.names()[-1], "objet")
+        self.item_list(6, 2, 1)
+        self.item_list(6, 2, 2)
+        self.assertEqual(s.act.names()[-1], "Put in Storage")
+        self.item_list(6, 0, 0, seconds=1)     # rangés : onglet du perso 2
+        self.assertEqual(s.act.names()[-1], "onglet perso 2")
+        self.item_list(6, 0, 0, seconds=1.6)   # perso 2 vide → perso 3
+        self.assertEqual(s.act.names()[-1], "onglet perso 3")
+        self.item_list(6, 0, 0, seconds=1.6)   # perso 3 vide aussi : 2 d'affilée, on ferme
+        self.assertEqual(s.act.names()[-1], "Close")
+        self.assertNotIn("onglet perso 4", s.act.names())
+        s.run(Screen.INVENTORY, 1)
+        self.assertEqual(s.act.names()[-1], "fermer la fiche")
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names()[-1], "étage")
+        self.assertEqual((s.stats.inventory_cleanups, s.stats.items_stored), (1, 2))
+        self.assertIsNone(s.bot.paused)
+
+    def test_ne_clique_jamais_une_ligne_equipee(self):
+        self.ouvre_la_liste()
+        self.item_list(6, 3, 0)
+        self.item_list(6, 3, 1)
+        self.item_list(6, 3, 2)
+        equipped = {r.click_box for r in rows(6, 3) if r.equipped}
+        self.assertFalse([n for n, b in self.clicked if b in equipped])
+        self.assertNotIn("Discard", self.s.act.names())
+
+    def test_stockage_plein_arrete_le_bot(self):
+        s = self.s
+        self.ouvre_la_liste()
+        self.item_list(6, 1, 1)
+        self.assertEqual(s.act.names()[-1], "Put in Storage")
+        self.item_list(6, 1, 1, seconds=5)    # rien ne bouge
+        self.assertIn("stockage plein", s.bot.stopped)
+
+    def test_vidage_tous_les_5_tours(self):
+        s = self.s
+        s.bot.cleaned_run = 0
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names(), ["étage"])
+        s.stats.runs = 5
+        s.bot.route.returning = True
+        s.bot.m.objective = "SORTIE"
+        s.run(Screen.LOADING, 1)
+        s.stats.runs = 4                       # le 5e tour se termine en arrivant
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.stats.runs, 5)
+        self.assertEqual(s.act.names()[-1], "perso 1")
+
+    def test_alabaster_ne_vide_jamais(self):
+        s = Sim()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.act.names(), ["étage"])
 
 
 if __name__ == "__main__":

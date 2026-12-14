@@ -16,6 +16,7 @@ import numpy as np
 from app.core.layout import (CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
                               SPELL_TARGET_ICONS, Box)
 from app.vision.disarm_gauge import read_gauge
+from app.vision.inventory import PUT_REGION, ItemRow, read_rows
 from app.vision.spells import find_spell
 from app.vision.status import poisoned_slots
 from app.vision.templates import T, find, match, roi_at_ref
@@ -38,6 +39,8 @@ class Screen(str, Enum):
     SPELL_LIST = "liste_sorts"
     SPELL_TARGET = "sort_cible"
     CRYSTAL = "cristal"
+    INVENTORY = "inventaire"
+    ITEM_LIST = "liste_objets"
     UNKNOWN = "inconnu"
 
 
@@ -58,7 +61,8 @@ class ScreenState:
     dungeon: str | None = None       # Dungeon Select : modèle du titre reconnu (dungeon_…)
     map_title: str | None = None     # grande carte : modèle du titre reconnu (map_…)
     map_targets: dict[str, Box] = field(default_factory=dict)   # carte : icônes trouvées
-    button: Box | None = None        # cristal : bouton « Return »
+    button: Box | None = None        # cristal : « Return » ; Item List : « Put in Storage »
+    items: tuple[ItemRow, ...] = ()  # Item List : lignes d'objets visibles
 
     def __str__(self) -> str:
         extra = ""
@@ -71,6 +75,10 @@ class ScreenState:
         elif self.screen == Screen.MAP:
             extra = f" ({self.map_title or 'étage ?'}"
             extra += (", " + ", ".join(sorted(self.map_targets)) if self.map_targets else "") + ")"
+        elif self.screen == Screen.ITEM_LIST:
+            free = [r for r in self.items if not r.equipped]
+            extra = (f" ({len(free)} non équipé(s), {sum(r.selected for r in free)} sélectionné(s)"
+                     f"{', Put in Storage' if self.button else ''})")
         elif self.screen == Screen.DUNGEON_SELECT and self.dungeon:
             extra = f" ({self.dungeon})"
         if self.poisoned:
@@ -108,7 +116,7 @@ def count_flames(frame: np.ndarray) -> int:
 
 
 DUNGEON_TITLES = ("dungeon_ghost", "dungeon_alabaster")
-MAP_TITLES = ("map_zone3", "map_alabaster_b1f", "map_alabaster_b2f")
+MAP_TITLES = ("map_zone3", "map_zone4", "map_alabaster_b1f", "map_alabaster_b2f")
 MAP_ICONS = ("stairs_zone3", "auto_move")
 
 
@@ -155,7 +163,12 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("spell_cost") and ok("spell_close"):
         return ScreenState(Screen.SPELL_TARGET, sc,
                            poisoned=tuple(poisoned_slots(frame, SPELL_TARGET_ICONS)))
+    if ok("item_list_title"):
+        _, put = find(frame, "put_in_storage", PUT_REGION)
+        return ScreenState(Screen.ITEM_LIST, sc, items=tuple(read_rows(frame)), button=put)
     if ok("sheet_skills"):
+        if ok("inv_title"):
+            return ScreenState(Screen.INVENTORY, sc)
         if ok("spell_list"):
             score, box = find_spell(frame)
             sc["latumofis"] = round(score, 3)

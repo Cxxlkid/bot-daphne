@@ -62,6 +62,13 @@ SCROLL_UP_STEPS = 40         # coups vers le haut (80 crans) avant de redescendr
 SCROLL_TOTAL_STEPS = 80      # coups au total avant d'abandonner (pause)
 ESC_EVERY_S = 1.5
 
+# Vidage des inventaires (Ghost Castle, INTERFACE §13).
+CLEAN_MAX_S = 300.0          # vidage complet au-delà : pause
+ROW_CLICK_S = 0.8            # entre deux clics sur des objets (le temps de voir l'orange)
+TAB_SETTLE_S = 1.5           # après un clic sur l'onglet d'un perso, la liste change
+PUT_CHECK_S = 4.0            # « Put in Storage » sans effet au-delà : stockage plein ?
+MAX_ROW_CLICKS = 3           # clics sur un même objet sans qu'il passe en orange
+CLEAN_UNKNOWN_S = 8.0        # écran inconnu pendant le vidage (stockage plein ?) : arrêt
 MAX_MAP_CLICKS = 3           # grande carte : clics escalier / Auto-Move sans effet avant la pause
 
 
@@ -84,6 +91,21 @@ class Cure:
     spell_clicks: int = 0                 # clics sur LATUMOFIS sans fenêtre de cible
     leaving: bool = False                 # on ferme la fiche pour changer de healer
     tried: list[str] = field(default_factory=list)   # healers abandonnés (et pourquoi)
+
+
+@dataclass
+class Clean:
+    """Vidage des inventaires en cours (objets non équipés → Storage)."""
+    started: float
+    slot: int = 1                         # perso dont l'Item List est affichée
+    stored_here: bool = False             # on a rangé quelque chose chez ce perso
+    empty_streak: int = 0                 # persos d'affilée sans rien à ranger
+    finished: bool = False                # plus rien à ranger : on referme
+    tab_at: float = -1e9                  # dernier clic sur l'onglet d'un perso
+    put_at: float | None = None           # clic sur « Put in Storage » en attente d'effet
+    put_count: int = 0
+    stored: int = 0
+    row_clicks: dict[int, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -144,6 +166,8 @@ class Bot:
         self.profile = PROFILES[cfg.profile]
         self.route = Route(self.profile)
         self.m = Memory(objective=self.route.objective())
+        self.clean: Clean | None = None   # vidage des inventaires en cours
+        self.cleaned_run: int | None = None   # tour (stats.runs) du dernier vidage
         self.start = start
         self.paused: str | None = None    # raison de la pause, None = en marche
         self.stopped: str | None = None   # raison de l'arrêt
@@ -311,6 +335,14 @@ class Bot:
             seen = DUNGEON_NAMES.get(st.dungeon or "", "un donjon non reconnu")
             self.stop(f"mauvais écran de départ : le profil « {self.profile.name} » se lance "
                       f"depuis le Dungeon Select de {want} (écran affiché : {seen})")
+            return
+        if self.clean is not None and self.clean.finished:
+            self._end_clean(now)
+        if self._clean_due():
+            if self.clean is None:
+                self.clean = Clean(started=now)
+                log.info("Vidage des inventaires (objets non équipés → Storage).")
+            self._try_click("perso 1", L.HUD_CARDS[1], now)
             return
         if self._wait_before_run(now):
             return
@@ -778,6 +810,10 @@ class Bot:
     def _on_char_sheet(self, now: float, st: ScreenState, idle: float) -> None:
         if self._curing():
             self._try_click("onglet Spells", L.SHEET_SPELLS_TAB, now)
+        elif self._cleaning():
+            self._try_click("onglet Inventory", L.INVENTORY_TAB, now)
+        elif self.clean is not None:          # vidage fini : on referme la fiche
+            self._try_click("fermer la fiche", L.SHEET_CLOSE, now)
         else:
             self._esc(now)            # fiche ouverte sans raison (ou soin fini) : on la ferme
 
@@ -831,7 +867,97 @@ class Bot:
         self.act.click(f"soigner case {slot}", L.SPELL_TARGETS[slot])
         self.m.last_click["cible"] = now
 
+    # ------------------------------------------------- vidage des inventaires
+    def _clean_due(self) -> bool:
+        every = self.profile.clear_inventory_every
+        if not every:
+            return False
+        if self.clean is not None:
+            return not self.clean.finished
+        if self.cleaned_run is None:          # au lancement, avant le 1er tour
+            return True
+        return self.stats.runs % every == 0 and self.stats.runs != self.cleaned_run
+
+    def _cleaning(self) -> bool:
+        return self.clean is not None and not self.clean.finished
+
+    def _end_clean(self, now: float) -> None:
+        c = self.clean
+        self.clean = None
+        self.cleaned_run = self.stats.runs
+        self.stats.inventory_cleanups += 1
+        self.stats.items_stored += c.stored
+        log.info("Vidage terminé : %d objet(s) rangé(s) en %.0f s.", c.stored, now - c.started)
+
+    def _on_inventory(self, now: float, st: ScreenState, idle: float) -> None:
+        if self._cleaning():
+            self._try_click("Item List", L.ITEM_LIST_BUTTON, now)
+        else:
+            self._try_click("fermer la fiche", L.SHEET_CLOSE, now)
+
+    def _on_item_list(self, now: float, st: ScreenState, idle: float) -> None:
+        """Fenêtre Item List : on sélectionne chaque objet SANS « E » jaune
+        (non équipé), puis « Put in Storage » ; puis l'onglet du perso
+        suivant. Deux persos d'affilée sans rien à ranger : les suivants sont
+        vides aussi, on referme. On ne touche jamais aux lignes équipées, ni à
+        « Discard »."""
+        c = self.clean
+        if c is None or c.finished:
+            self._try_click("Close", L.ITEM_LIST_CLOSE, now)
+            return
+        if now - c.started > CLEAN_MAX_S:
+            self.pause(f"vidage des inventaires pas terminé en {CLEAN_MAX_S:.0f} s", now)
+            return
+        if now - c.tab_at < TAB_SETTLE_S:
+            return
+        free = [r for r in st.items if not r.equipped]
+        if c.put_at is not None:
+            if st.button is None and not any(r.selected for r in free):
+                c.stored += c.put_count
+                c.stored_here = True
+                c.put_at = None
+                log.info("  perso %d : %d objet(s) rangé(s).", c.slot, c.put_count)
+            elif now - c.put_at > PUT_CHECK_S:
+                self.stop("vidage des inventaires : « Put in Storage » sans effet "
+                          "(stockage plein ?)")
+                return
+            else:
+                return
+        unselected = [r for r in free if not r.selected]
+        if unselected:
+            if self._since_click("objet", now) < ROW_CLICK_S:
+                return
+            row = unselected[0]
+            n = c.row_clicks.get(round(row.cy), 0)
+            if n >= MAX_ROW_CLICKS:
+                self.pause("vidage : un objet ne se sélectionne pas", now)
+                return
+            c.row_clicks[round(row.cy)] = n + 1
+            self._click("objet", row.click_box, now)
+            return
+        if free:                               # tout est sélectionné
+            if st.button is None or self._since_click("Put in Storage", now) < RETRY_S:
+                return
+            c.put_at, c.put_count = now, len(free)
+            c.row_clicks = {}
+            self._click("Put in Storage", st.button, now)
+            return
+        # Plus rien à ranger chez ce perso.
+        c.empty_streak = 0 if c.stored_here else c.empty_streak + 1
+        if c.empty_streak >= 2 or c.slot >= 6:
+            c.finished = True
+            self._try_click("Close", L.ITEM_LIST_CLOSE, now)
+            return
+        c.slot += 1
+        c.stored_here = False
+        c.row_clicks = {}
+        c.tab_at = now
+        self._click(f"onglet perso {c.slot}", L.ITEM_TABS[c.slot], now)
+
     def _on_unknown(self, now: float, st: ScreenState, idle: float) -> None:
+        if self._cleaning() and now - self.m.screen_since > CLEAN_UNKNOWN_S:
+            self.stop("vidage des inventaires : écran inattendu (stockage plein ?)")
+            return
         # Juste après un combat, l'écran peut rester « inconnu » longtemps :
         # animation de mort avant le menu Rise again.
         after_battle = self.m.screen_since - self.m.last_battle_seen < 2.0

@@ -90,6 +90,18 @@ FLOOR_BUTTONS = [
 # -Keep 2F- » du Dungeon Select (4e des 6 boutons, mesuré sur l'enregistrement).
 GHOST_ZONE3 = Box("center", -5, -82, 280, 38)
 
+# Vidage des inventaires (enregistrement du 14/12, 20261214_165440) :
+# fiche d'un perso → onglet Inventory → bouton « Item List » → onglets des
+# persos en bas de la fenêtre (cachés tant qu'un objet est sélectionné) → Close.
+INVENTORY_TAB = Box("center", 190, 455, 76, 40)
+ITEM_LIST_BUTTON = Box("center", -50, 358, 100, 30)
+ITEM_LIST_CLOSE = Box("center", -50, 434, 80, 26)
+SHEET_CLOSE = Box("center", -282, 445, 44, 50)
+ITEM_TABS = {
+    1 + col + 3 * row: Box("center", -130 + 140 * col, 317 + 45 * row, 120, 30)
+    for row in range(2) for col in range(3)
+}
+
 # Grande carte : zone où l'on cherche les icônes (escalier) et « Auto-Move ».
 MAP_AREA = Box("center", -500, -420, 1000, 760)
 # Menu du cristal de téléportation : colonne où l'on cherche « Return ».

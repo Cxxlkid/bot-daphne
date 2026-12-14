@@ -55,7 +55,7 @@ PROFILES: dict[str, Profile] = {p.id: p for p in (
     Profile("ghost_castle", "Ghost Castle of the Northcleft — Zone 3 → 4", "dungeon_ghost",
             L.GHOST_ZONE3,
             (Floor("Zone 3", "map_zone3", chests=False, stairs="stairs_zone3"),
-             Floor("Zone 4", None, chests=True)),
+             Floor("Zone 4", "map_zone4", chests=True)),
             clear_inventory_every=5),
 )}
 DEFAULT_PROFILE = "alabaster_b1f"

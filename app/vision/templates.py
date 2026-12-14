@@ -148,6 +148,7 @@ T = {
     # Titre de la grande carte : l'étage où l'on est. Pour Alabaster, seule la
     # fin du titre (« Den B1F » / « Den B2F ») distingue les deux étages.
     "map_zone3":         Template("map_zone3",         Box("top_center", -130, 45, 260, 32)),
+    "map_zone4":         Template("map_zone4",         Box("top_center", -190, 45, 380, 32)),
     "map_alabaster_b1f": Template("map_alabaster_b1f", Box("top_center", 40, 45, 140, 32)),
     "map_alabaster_b2f": Template("map_alabaster_b2f", Box("top_center", 40, 45, 140, 32)),
     # Grande carte : icône d'escalier (position variable, cherchée dans toute la
@@ -157,4 +158,11 @@ T = {
     # Menu du cristal de téléportation : mot « Return » (sa hauteur dépend du
     # nombre de zones), cherché dans la colonne du menu.
     "crystal_return":    Template("crystal_return",    Box("center", -34, 151, 66, 22)),
+    # Vidage des inventaires (Ghost Castle) : fiche d'un perso onglet
+    # Inventory (titre « Inventory »), fenêtre « Item List », icône « (i) » au
+    # bout de chaque ligne d'objet, bouton « Put in Storage ».
+    "inv_title":         Template("inv_title",         Box("top_center", -52, 124, 104, 28)),
+    "item_list_title":   Template("item_list_title",   Box("top_center", -50, 72, 100, 28)),
+    "item_info":         Template("item_info",         Box("center", 231, -95, 24, 24), 0.75),
+    "put_in_storage":    Template("put_in_storage",    Box("center", -62, 368, 124, 28)),
 }

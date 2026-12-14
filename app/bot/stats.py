@@ -30,6 +30,8 @@ class Stats:
     revive_fails: int = 0           # clics ratés (≈ 180 PV du perso principal chacun)
     revives_missed: int = 0         # compagnons restés morts
     poison_cures: int = 0           # persos soignés du poison (LATUMOFIS)
+    inventory_cleanups: int = 0     # vidages des inventaires (Ghost Castle)
+    items_stored: int = 0           # objets rangés dans le Storage
     flames_used: list[str] = field(default_factory=list)       # heure de chaque Rise again
     flame_wait_min: float = 0.0     # minutes passées à attendre le retour d'une flamme
     stop_reason: str = ""
@@ -52,6 +54,8 @@ class Stats:
                 f"{self.disarm_traps} pièges sur {disarms} ({self.disarm_bets} paris)"
                 + (f", {self.defeats} défaite(s), {len(self.flames_used)} flamme(s)"
                    if self.defeats or self.flames_used else "")
+                + (f", {self.items_stored} objet(s) rangé(s) en {self.inventory_cleanups} vidage(s)"
+                   if self.inventory_cleanups else "")
                 + (f", résurrections {self.revives} réussie(s) / {self.revives_missed} manquée(s)"
                    if self.revives or self.revives_missed else "")
                 + (", cœurs " + " ".join(f"{k}={v}" for k, v in sorted(self.hearts.items()))
