@@ -375,6 +375,15 @@ Réponses complémentaires (14/12) :
 5. ne **jamais** toucher aux objets équipés (« E » jaune) ;
 6. onglet du perso suivant, et on recommence. Si **2 persos d'affilée** n'ont rien à vider, on s'arrête : les suivants sont forcément vides.
 
+**Enregistrement du vidage** (`captures/sessions/20261214_165440`, 14/12), positions en référence 1080p :
+- Dungeon Select : clic sur la carte du perso 1 ≈ (734, 856) → fiche → **Inventory** ≈ (1211, 1002) → **Item List** ≈ (928, 914) ;
+- l'Item List s'ouvre **en bas de la liste** : les objets non équipés (sections « Other » puis « Consumables ») sont toujours visibles, et seuls les premiers équipés peuvent être coupés en haut. Pas besoin de faire défiler ;
+- un objet « Other » non équipé (Snow Wolf Trapper Hat, sans E) a lui aussi été rangé. Règle : **tout ce qui n'a pas de E** ;
+- les lignes se repèrent par l'image, car leur position dépend du nombre d'objets : fond de ligne, pas de E jaune, puis **orange** une fois sélectionnée ;
+- **Put in Storage** ≈ (962, 929) → message « Selected items was put away in storage. », **sans confirmation**. Le compteur passe à « 6/13 » (le nombre d'équipés) ;
+- onglets ≈ kawarimono (984, 872), Kevinius-San (1166, 875), AlicUwU (889, 922), NoalshaDesu (1012, 921), Kyara-Meru (1152, 920) ; Joan Darku ≈ (927, 872) par symétrie ;
+- Close ≈ (968, 986) → inventaire de Joan → croix ≈ (691, 994) → retour au Dungeon Select.
+
 **Conséquences pour le bot** :
 - aujourd'hui, la grande carte est fermée d'office (Échap) : il faudra l'utiliser dans les parcours ;
 - un parcours = une suite d'étapes : *bouton du Dungeon Select*, *coffres*, *aller à une case de la carte*, *sortie*, *Return du cristal*. Le chargement entre deux étages fait passer à l'étape suivante, et le titre de la carte permet de vérifier l'étage ;
