@@ -43,7 +43,7 @@ def version() -> str:
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
                               text=True, check=True).stdout.strip()
-    commit = git("rev-parse", "--short", "HEAD")
+    commit = git("describe", "--tags", "--always")     # « v1.0 » sur une étiquette
     dirty = "+" if git("status", "--porcelain", "--untracked-files=no", "--", "app", "assets") else ""
     return f"{time.strftime('%d/%m/%Y')} {commit}{dirty}"
 
