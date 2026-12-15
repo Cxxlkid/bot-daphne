@@ -157,8 +157,15 @@ class TestEssaiEnJeu(unittest.TestCase):
     au-dessus, sur les cases sombres (score 0,62, sous l'ancien seuil 0,7 :
     3 clics puis pause). Sa position ne compte pas, seule son image."""
 
+    def test_auto_move_roche_claire(self):
+        # 2e tour : même bouton sur un fond plus clair, 0,42 en gris brut.
+        self.auto_move_clique("44_carte_b1f_auto_move_roche_claire.jpg")
+
     def test_auto_move_au_dessus_sur_cases_sombres(self):
-        img = cv2.imread(str(ROOT / "docs/reference-screens/43_carte_b1f_auto_move_gauche.jpg"))
+        self.auto_move_clique("43_carte_b1f_auto_move_gauche.jpg")
+
+    def auto_move_clique(self, name):
+        img = cv2.imread(str(ROOT / "docs/reference-screens" / name))
         st = classify(img)
         self.assertEqual(st.map_title, "map_alabaster_b1f")
         self.assertIn("auto_move", st.map_targets)

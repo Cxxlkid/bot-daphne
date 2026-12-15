@@ -834,7 +834,7 @@ class Bot:
             return
         if self._since_click("escalier", now) >= RETRY_S:
             if self.m.clicks_on_screen.get("escalier", 0) >= MAX_MAP_CLICKS:
-                self.pause("« Auto-Move » n'apparaît pas sous l'escalier", now)
+                self.pause("« Auto-Move » n'apparaît pas près de l'escalier", now)
                 return
             self._click("escalier", st.map_targets[icon], now)
 

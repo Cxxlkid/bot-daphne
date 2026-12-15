@@ -28,6 +28,9 @@ class Template:
     box: Box               # position du modèle dans l'écran de référence
     threshold: float = 0.7
     slack: int = 12        # marge de recherche autour (px de référence)
+    # « tophat » : ne garder que les traits clairs plus fins que 9 px (texte,
+    # contour), pour un bouton semi-transparent dont le fond change.
+    prep: str = ""
 
     def search_box(self) -> Box:
         b = self.box
@@ -77,12 +80,22 @@ def present(frame: np.ndarray, tpl: Template) -> bool:
     return match(frame, tpl)[0] >= tpl.threshold
 
 
+_TOPHAT = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+
+
+def _prep(img: np.ndarray, how: str) -> np.ndarray:
+    if how == "tophat":
+        return cv2.morphologyEx(img, cv2.MORPH_TOPHAT, _TOPHAT)
+    return img
+
+
 def find(frame: np.ndarray, name: str, region: Box) -> tuple[float, Box | None]:
     """Cherche le modèle `name` n'importe où dans `region` (élément à position
     variable). Renvoie (score, zone trouvée en coordonnées de référence, dans
     l'ancre de `region`), la zone valant None sous le seuil du modèle."""
-    roi = to_gray(roi_at_ref(frame, region))
-    img = load_image(name)
+    how = T[name].prep
+    roi = _prep(to_gray(roi_at_ref(frame, region)), how)
+    img = _prep(load_image(name), how)
     if roi.shape[0] < img.shape[0] or roi.shape[1] < img.shape[1]:
         return 0.0, None
     res = cv2.matchTemplate(roi, img, cv2.TM_CCOEFF_NORMED)
@@ -159,9 +172,10 @@ T = {
     # de gauche, vers une zone close de B2F (voir STAIRS_B1F_AREA).
     # Modèle pris sur celle de gauche, non sélectionnée (la sélection ajoute un cadre).
     "stairs_b1f":        Template("stairs_b1f",        Box("center", -344, -117, 38, 38), 0.8),
-    # « Auto-Move » posé sur les cases sombres de la carte (B1F, à gauche) :
-    # 0,62 le 15/12, 0,71 à droite ; cartes sans le bouton ≤ 0,37. Seuil 0,5.
-    "auto_move":         Template("auto_move",         Box("center", -62, -318, 126, 26), 0.5),
+    # « Auto-Move » est semi-transparent : en gris brut il tombait à 0,42–0,62
+    # sur la roche de B1F (essai du 15/12). Comparé en « tophat » (texte et
+    # contour seuls) : bouton 0,65–0,98, cartes sans le bouton ≤ 0,39.
+    "auto_move":         Template("auto_move",         Box("center", -62, -318, 126, 26), 0.55, prep="tophat"),
     # Menu du cristal de téléportation : mot « Return » (sa hauteur dépend du
     # nombre de zones), cherché dans la colonne du menu.
     "crystal_return":    Template("crystal_return",    Box("center", -34, 151, 66, 22)),
