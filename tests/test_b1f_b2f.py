@@ -152,5 +152,24 @@ class TestEnregistrement(unittest.TestCase):
         self.assertNotIn(DOWN, s.act.names())
 
 
+class TestEssaiEnJeu(unittest.TestCase):
+    """Essai du 15/12 : clic sur l'escalier de gauche, « Auto-Move » apparaît
+    au-dessus, sur les cases sombres (score 0,62, sous l'ancien seuil 0,7 :
+    3 clics puis pause). Sa position ne compte pas, seule son image."""
+
+    def test_auto_move_au_dessus_sur_cases_sombres(self):
+        img = cv2.imread(str(ROOT / "docs/reference-screens/43_carte_b1f_auto_move_gauche.jpg"))
+        st = classify(img)
+        self.assertEqual(st.map_title, "map_alabaster_b1f")
+        self.assertIn("auto_move", st.map_targets)
+        self.assertLess(st.map_targets["stairs_b1f"].x, -300)
+        s = b1f_b2f()
+        to_stairs_map(s)
+        s.run(Screen.MAP, 1, map_title=st.map_title, map_targets={"stairs_b1f": L.STAIRS_B1F_AREA})
+        s.run(st.screen, 1, map_title=st.map_title, map_targets=st.map_targets)
+        self.assertEqual(s.act.names()[-1], "Auto-Move")
+        self.assertIsNone(s.bot.paused)
+
+
 if __name__ == "__main__":
     unittest.main()
