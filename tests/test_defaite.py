@@ -120,7 +120,9 @@ class TestDefaite(unittest.TestCase):
         defeat(s)
         first = T0 + s.t
         s.run(Screen.UNKNOWN, 1)
-        s.run(Screen.EXPLORATION, 600, moving=True)   # 10 min plus tard
+        for _ in range(3):                            # 10 min plus tard (marche,
+            s.run(Screen.EXPLORATION, 199, moving=True)   # chargements : pas de blocage)
+            s.run(Screen.LOADING, 1)
         defeat(s, flames=2)
         self.assertEqual(s.act.names().count("Rise again"), 2)
         self.assertEqual(s.stats.defeats, 2)

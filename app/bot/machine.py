@@ -75,12 +75,32 @@ PUT_CHECK_S = 4.0            # « Put in Storage » sans effet au-delà : stocka
 MAX_ROW_CLICKS = 3           # clics sur un même objet sans qu'il passe en orange
 CLEAN_UNKNOWN_S = 8.0        # écran inconnu pendant le vidage (stockage plein ?) : arrêt
 MAX_MAP_CLICKS = 3           # grande carte : clics escalier / Auto-Move sans effet avant la pause
+STALL_S = 300.0              # ni action ni changement d'écran depuis… : pause (blocage imprévu)
 
 
 class Actuator(Protocol):
     def click(self, name: str, box: Box) -> None: ...
     def key(self, name: str) -> None: ...
     def scroll(self, name: str, box: Box, notches: int) -> None: ...
+
+
+class _Watched:
+    """Actionneur qui note l'heure de chaque action (garde-fou anti-blocage)."""
+
+    def __init__(self, act: Actuator, on_action: Callable[[], None]):
+        self._act, self._on_action = act, on_action
+
+    def click(self, name: str, box: Box) -> None:
+        self._on_action()
+        self._act.click(name, box)
+
+    def key(self, name: str) -> None:
+        self._on_action()
+        self._act.key(name)
+
+    def scroll(self, name: str, box: Box, notches: int) -> None:
+        self._on_action()
+        self._act.scroll(name, box, notches)
 
 
 @dataclass
@@ -144,7 +164,11 @@ class Bot:
                  flames: Flames | None = None, clock: Callable[[], float] = time.time,
                  revive: Callable[[], object] | None = None):
         self.cfg = cfg
-        self.act = act
+        # Garde-fou : la dernière action ou le dernier changement d'écran. Le
+        # mouvement du groupe ne compte pas (c'est lui qui a trompé le bot le 15/12).
+        self._now = start
+        self._last_progress: float | None = None
+        self.act = _Watched(act, self._progress)
         self.stats = stats
         self.disarm = disarm
         self.revive = revive              # mini-jeu de résurrection (None : pause à l'écran)
@@ -217,13 +241,18 @@ class Bot:
             self.route.floor_unknown()
             objective = self.route.objective()
         self.m = Memory(objective=objective)   # repart de zéro, sauf l'objectif
+        self._last_progress = now
         self.motion_reset(now)
 
     def refresh(self, now: float) -> None:
         """Repartir d'un écran frais (le jeu revient au premier plan) sans
         toucher à la pause ni aux attentes."""
         self.m = Memory(objective=self.m.objective)
+        self._last_progress = now
         self.motion_reset(now)
+
+    def _progress(self) -> None:
+        self._last_progress = self._now
 
     def stop(self, reason: str) -> None:
         self.stopped = reason
@@ -270,6 +299,13 @@ class Bot:
                 return
             log.info("Fin de l'attente (%s).", self._wait_details(now))
             self.resume(now)
+        self._now = now
+        if self._last_progress is None:
+            self._last_progress = now
+        if now - self._last_progress > STALL_S:
+            self.pause(f"bloqué : ni clic ni changement d'écran depuis {STALL_S / 60:.0f} min "
+                       f"(écran : {self.m.screen.value if self.m.screen else '?'})", now)
+            return
         if self.cfg.stop_after_minutes and now - self.start > self.cfg.stop_after_minutes * 60:
             self.stop(f"durée atteinte ({self.cfg.stop_after_minutes:g} min)")
             return
@@ -297,6 +333,7 @@ class Bot:
 
     def _enter(self, screen: Screen, now: float) -> None:
         prev = self.m.screen
+        self._last_progress = now
         log.info("écran : %s", screen.value)
         self.m.screen = screen
         self.m.screen_since = now
