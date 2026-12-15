@@ -412,7 +412,7 @@ C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœu
 
 Phase 6 : exe PyInstaller (penser à `app/gui/fonts/`), assistant de calibrage (le niveau « vérification » existe déjà avec l'onglet G4), test chez le frère.
 
-**Fait le 15/12** (étape 5, Alabaster B1F → B2F, code et tests, pas encore essayé en jeu). Le parcours a été **revu le 15/12** à la demande de l'utilisateur, et il n'y a plus de cristal :
+**Fait le 15/12** (étape 5, Alabaster B1F → B2F, code et tests ; **validé en jeu le 15/12 au soir** : 2 tours complets plus un 3e presque fini, 14 coffres, aucune pause du bot, après deux corrections : poison confondu avec la carte bleu-violet d’Ne fortitude basse, « Auto-Move » semi-transparent reconnu par son texte et son contour). Le parcours a été **revu le 15/12** à la demande de l'utilisateur, et il n'y a plus de cristal :
 - **parcours** : coffres de B1F → **escalier de gauche** (vers une zone close de B2F) par la grande carte → coffres de cette zone → **Sortie**. Le jeu ramène seul en B1F, puis jusqu'à la sortie de B1F, d'où l'on revient au Dungeon Select ;
 - **B2F** : le message « The route to the destination cannot be found » veut dire qu'il reste des coffres dans l'autre partie de B2F. Les coffres sont donc finis, comme quand il n'y en a plus, et on prend la Sortie. 2 clics sur l'icône coffre sans bouger donnent le même résultat (même règle que la Zone 4 du château) ;
 - la carte de B1F a **deux icônes d'escalier identiques**, toutes deux vers B2F. On cherche celle de gauche, dans la moitié gauche seulement : la carte ne bouge qu'en hauteur. Sur l'enregistrement du 14/12, elle est visible dès l'ouverture de la carte ;
