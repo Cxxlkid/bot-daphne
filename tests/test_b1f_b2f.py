@@ -120,7 +120,9 @@ class TestEnregistrement(unittest.TestCase):
         for n in ("00040", "00041", "00042"):
             st = self.state(n)
             self.assertIn("stairs_b1f", st.map_targets, n)
-            self.assertGreater(st.map_targets["stairs_b1f"].x, 300, n)   # à droite du centre
+            # Celui de gauche (zone close de B2F, à éviter) est mieux reconnu (1,0)
+            # sur ces images : il ne doit jamais être choisi.
+            self.assertGreater(st.map_targets["stairs_b1f"].x, 300, n)
 
     def test_auto_move_apres_le_clic(self):
         self.assertIn("auto_move", self.state("00043").map_targets)
