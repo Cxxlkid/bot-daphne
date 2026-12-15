@@ -154,6 +154,10 @@ T = {
     # Grande carte : icône d'escalier (position variable, cherchée dans toute la
     # carte) et bouton « Auto-Move » qui apparaît sous la case cliquée.
     "stairs_zone3":      Template("stairs_zone3",      Box("center", -16, -398, 33, 33)),
+    # Alabaster B1F : icône d'escalier (carré blanc à marche noire). La carte en
+    # a deux identiques ; celle vers B2F est à droite (voir STAIRS_B1F_AREA).
+    # Modèle pris sur celle de gauche, non sélectionnée (la sélection ajoute un cadre).
+    "stairs_b1f":        Template("stairs_b1f",        Box("center", -344, -117, 38, 38), 0.8),
     "auto_move":         Template("auto_move",         Box("center", -62, -318, 126, 26)),
     # Menu du cristal de téléportation : mot « Return » (sa hauteur dépend du
     # nombre de zones), cherché dans la colonne du menu.

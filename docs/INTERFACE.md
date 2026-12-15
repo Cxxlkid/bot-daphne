@@ -411,3 +411,9 @@ C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœu
 ### Ensuite
 
 Phase 6 : exe PyInstaller (penser à `app/gui/fonts/`), assistant de calibrage (le niveau « vérification » existe déjà avec l'onglet G4), test chez le frère.
+
+**Fait le 15/12** (étape 5, Alabaster B1F → B2F, code et tests, pas encore essayé en jeu) :
+- profil « Alabaster Wolf Den — B1F → B2F » : coffres de B1F → escalier vers B2F par la grande carte → coffres de B2F → Sortie → cristal → Return ;
+- la carte de B1F a **deux icônes d'escalier identiques**. Celle vers B2F (prise par l'utilisateur le 14/12) est dans la moitié droite, et c'est là seulement qu'on la cherche. La carte ne bouge qu'en hauteur ;
+- escalier hors de l'écran : le bot fait glisser la carte 2 fois vers le bas, puis 4 fois vers le haut, avec 1,5 s entre deux glissements. S'il ne le trouve toujours pas, il se met en pause. Vérifié sur les images 38 à 43 de `20261214_162723` ;
+- « Auto-Move » apparaît au-dessus de la case (au château, en dessous) : il est cherché par son image, donc ça ne change rien.

@@ -75,6 +75,9 @@ PUT_CHECK_S = 4.0            # « Put in Storage » sans effet au-delà : stocka
 MAX_ROW_CLICKS = 3           # clics sur un même objet sans qu'il passe en orange
 CLEAN_UNKNOWN_S = 8.0        # écran inconnu pendant le vidage (stockage plein ?) : arrêt
 MAX_MAP_CLICKS = 3           # grande carte : clics escalier / Auto-Move sans effet avant la pause
+MAP_DRAGS_DOWN = 2           # escalier pas visible : glisser vers le bas de la carte, puis…
+MAP_DRAGS_UP = 4             # … vers le haut (repasse le point de départ), puis pause
+MAP_DRAG_S = 1.5             # entre deux glissements (le temps de voir la carte)
 STALL_S = 300.0              # ni action ni changement d'écran depuis… : pause (blocage imprévu)
 
 
@@ -82,6 +85,7 @@ class Actuator(Protocol):
     def click(self, name: str, box: Box) -> None: ...
     def key(self, name: str) -> None: ...
     def scroll(self, name: str, box: Box, notches: int) -> None: ...
+    def drag(self, name: str, start: Box, end: Box) -> None: ...
 
 
 class _Watched:
@@ -101,6 +105,10 @@ class _Watched:
     def scroll(self, name: str, box: Box, notches: int) -> None:
         self._on_action()
         self._act.scroll(name, box, notches)
+
+    def drag(self, name: str, start: Box, end: Box) -> None:
+        self._on_action()
+        self._act.drag(name, start, end)
 
 
 @dataclass
@@ -810,6 +818,18 @@ class Bot:
                 self._click("Auto-Move", st.map_targets["auto_move"], now)
             return
         if icon is None or icon not in st.map_targets:
+            floor = self.route.current()
+            drags = self.m.clicks_on_screen.get("glisser", 0)
+            if (icon is not None and floor is not None and floor.map_drag and not clicked
+                    and drags < MAP_DRAGS_DOWN + MAP_DRAGS_UP):
+                if self._since_click("glisser", now) >= MAP_DRAG_S:
+                    if drags < MAP_DRAGS_DOWN:     # voir le bas : la carte monte
+                        self.act.drag("carte vers le bas", L.MAP_DRAG_LOW, L.MAP_DRAG_HIGH)
+                    else:                          # voir le haut : la carte descend
+                        self.act.drag("carte vers le haut", L.MAP_DRAG_HIGH, L.MAP_DRAG_LOW)
+                    self.m.last_click["glisser"] = now
+                    self.m.clicks_on_screen["glisser"] = drags + 1
+                return
             self.pause(f"escalier introuvable sur la grande carte ({self.route.floor})", now)
             return
         if self._since_click("escalier", now) >= RETRY_S:

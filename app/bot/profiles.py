@@ -30,6 +30,9 @@ class Floor:
     # Coffres restants trop loin (Zone 4, 14/12) : « route introuvable » ou
     # 2 clics sur l'icône coffre sans bouger = coffres de l'étage finis.
     far_chests: bool = False
+    # Grande carte plus haute que l'écran (Alabaster B1F) : si l'escalier n'est
+    # pas visible, on la fait glisser pour le chercher.
+    map_drag: bool = False
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,10 @@ PROFILES: dict[str, Profile] = {p.id: p for p in (
     Profile("alabaster_b2f", "Alabaster Wolf Den — B2F", "dungeon_alabaster",
             L.FLOOR_BUTTONS[1],
             (Floor("B2F", "map_alabaster_b2f", chests=True),)),
+    Profile("alabaster_b1f_b2f", "Alabaster Wolf Den — B1F → B2F", "dungeon_alabaster",
+            L.FLOOR_BUTTONS[0],
+            (Floor("B1F", "map_alabaster_b1f", chests=True, stairs="stairs_b1f", map_drag=True),
+             Floor("B2F", "map_alabaster_b2f", chests=True))),
     Profile("ghost_castle", "Ghost Castle of the Northcleft — Zone 3 → 4", "dungeon_ghost",
             L.GHOST_ZONE3,
             (Floor("Zone 3", "map_zone3", chests=False, stairs="stairs_zone3"),

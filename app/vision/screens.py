@@ -13,7 +13,7 @@ from enum import Enum
 import cv2
 import numpy as np
 
-from app.core.layout import (BLESSING_MENU, CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
+from app.core.layout import (BLESSING_MENU, CRYSTAL_MENU, STAIRS_B1F_AREA, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
                               SPELL_TARGET_ICONS, Box)
 from app.vision.disarm_gauge import read_gauge
 from app.vision.inventory import PUT_REGION, ItemRow, read_rows
@@ -126,7 +126,8 @@ def count_flames(frame: np.ndarray) -> int:
 
 DUNGEON_TITLES = ("dungeon_ghost", "dungeon_alabaster")
 MAP_TITLES = ("map_zone3", "map_zone4", "map_alabaster_b1f", "map_alabaster_b2f")
-MAP_ICONS = ("stairs_zone3", "auto_move")
+MAP_ICONS = ("stairs_zone3", "stairs_b1f", "auto_move")
+MAP_ICON_AREAS = {"stairs_b1f": STAIRS_B1F_AREA}     # par défaut : MAP_AREA
 
 
 def _best(frame: np.ndarray, names: tuple[str, ...], sc: dict[str, float]) -> str | None:
@@ -227,7 +228,7 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("map_close") and ok("map_floors"):
         targets = {}
         for n in MAP_ICONS:
-            score, box = find(frame, n, MAP_AREA)
+            score, box = find(frame, n, MAP_ICON_AREAS.get(n, MAP_AREA))
             sc[n] = round(score, 3)
             if box is not None:
                 targets[n] = box

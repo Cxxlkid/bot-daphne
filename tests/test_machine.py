@@ -36,6 +36,9 @@ class FakeActuator:
     def key(self, name):
         self.actions.append((self.now, f"touche {name}"))
 
+    def drag(self, name, start, end):
+        self.actions.append((self.now, f"glisser {name}"))
+
     def scroll(self, name, box, notches):
         self.actions.append((self.now, f"molette {notches:+d}"))
 

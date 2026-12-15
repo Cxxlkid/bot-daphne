@@ -137,6 +137,20 @@ class Mouse:
         pour le mini-jeu. La souris doit déjà être sur le bouton."""
         _send(_mouse(MOUSEEVENTF_LEFTDOWN), _mouse(MOUSEEVENTF_LEFTUP))
 
+    def drag(self, x1: float, y1: float, x2: float, y2: float,
+             steps: int = 15, duration_s: float = 0.4) -> None:
+        """Appui en (x1, y1), glissement régulier, relâchement en (x2, y2)
+        (faire défiler la grande carte)."""
+        self.move(x1, y1)
+        time.sleep(0.05)
+        self.down()
+        time.sleep(0.08)
+        for i in range(1, steps + 1):
+            self.move(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
+            time.sleep(duration_s / steps)
+        time.sleep(0.08)
+        self.up()
+
     def wheel(self, x: float, y: float, notches: int) -> None:
         """Molette au point (x, y) : notches > 0 vers le haut, < 0 vers le bas."""
         self.move(x, y)

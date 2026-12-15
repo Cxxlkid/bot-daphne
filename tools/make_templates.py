@@ -65,6 +65,7 @@ SOURCES = {
     "map_alabaster_b2f": AL / "00090_screen.jpg",
     "stairs_zone3": GC / "00011_click.jpg",
     "auto_move": GC / "00012_click.jpg",
+    "stairs_b1f": AL / "00041_screen.jpg",
     "crystal_return": GC / "00063_screen.jpg",
     "blessing_of": SNAP / "20261215_162054_benediction.png",
     "reinikus": AL / "00112_click.jpg",

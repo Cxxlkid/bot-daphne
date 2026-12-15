@@ -98,6 +98,15 @@ class GameActuator:
         log.info("  clic « %s »", name)
         self.mouse.click(x, y)
 
+    def drag(self, name: str, start: Box, end: Box) -> None:
+        w, h = self.cap.size
+        (x1, y1), (x2, y2) = start.center_px(w, h), end.center_px(w, h)
+        if self.observe:
+            log.info("  (observation) glisser « %s »", name)
+            return
+        log.info("  glisser « %s »", name)
+        self.mouse.drag(x1, y1, x2, y2)
+
     def scroll(self, name: str, box: Box, notches: int) -> None:
         w, h = self.cap.size
         x, y = box.center_px(w, h)

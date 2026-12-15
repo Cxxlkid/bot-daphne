@@ -104,6 +104,12 @@ ITEM_TABS = {
 
 # Grande carte : zone où l'on cherche les icônes (escalier) et « Auto-Move ».
 MAP_AREA = Box("center", -500, -420, 1000, 760)
+# Alabaster B1F : deux escaliers identiques sur la carte ; celui vers B2F est
+# dans la moitié droite (la carte ne bouge qu'à peine en largeur, ±22 px).
+STAIRS_B1F_AREA = Box("center", 100, -420, 400, 760)
+# Faire glisser la grande carte (B1F plus haute que l'écran) : on appuie ici…
+MAP_DRAG_LOW = Box("center", -40, 230, 20, 20)
+MAP_DRAG_HIGH = Box("center", -40, -230, 20, 20)   # … et on relâche là (ou l'inverse)
 # Menu du cristal de téléportation : colonne où l'on cherche « Return ».
 CRYSTAL_MENU = Box("center", -110, -260, 220, 620)
 # Choix de la bénédiction du jour : « Blessing of … » centré, plus large que « Return ».
