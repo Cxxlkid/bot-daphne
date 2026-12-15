@@ -29,6 +29,7 @@ REF = ROOT / "docs/reference-screens"
 GC = ROOT / "captures/sessions/20261214_162502/screens"
 AL = ROOT / "captures/sessions/20261214_162723/screens"
 INV = ROOT / "captures/sessions/20261214_165440/screens"
+SNAP = ROOT / "captures/snaps"
 
 SOURCES = {
     "icon_auto_path": S1 / "00014_periodic.jpg",
@@ -65,6 +66,7 @@ SOURCES = {
     "stairs_zone3": GC / "00011_click.jpg",
     "auto_move": GC / "00012_click.jpg",
     "crystal_return": GC / "00063_screen.jpg",
+    "blessing_of": SNAP / "20261215_162054_benediction.png",
     "reinikus": AL / "00112_click.jpg",
     "stone_icon": AL / "00098_screen.jpg",
     "route_not_found": REF / "41_route_introuvable.webp",

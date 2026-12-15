@@ -106,6 +106,8 @@ ITEM_TABS = {
 MAP_AREA = Box("center", -500, -420, 1000, 760)
 # Menu du cristal de téléportation : colonne où l'on cherche « Return ».
 CRYSTAL_MENU = Box("center", -110, -260, 220, 620)
+# Choix de la bénédiction du jour : « Blessing of … » centré, plus large que « Return ».
+BLESSING_MENU = Box("center", -220, -260, 440, 620)
 
 # Défaite : bouton « Rise again » (mesuré sur docs/reference-screens/23).
 # « Accept death » (juste en dessous) n'a volontairement AUCUNE position ici :

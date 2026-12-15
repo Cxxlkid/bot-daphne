@@ -33,6 +33,7 @@ class Stats:
     stone_cures: int = 0            # persos soignés de la pétrification (REINIKUS)
     inventory_cleanups: int = 0     # vidages des inventaires (Ghost Castle)
     items_stored: int = 0           # objets rangés dans le Storage
+    blessing_prompts: int = 0       # choix de bénédiction refusés (« Do nothing ») au cristal
     flames_used: list[str] = field(default_factory=list)       # heure de chaque Rise again
     flame_wait_min: float = 0.0     # minutes passées à attendre le retour d'une flamme
     stop_reason: str = ""

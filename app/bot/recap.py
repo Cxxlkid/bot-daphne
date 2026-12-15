@@ -44,6 +44,11 @@ def build(stats: Stats, flames: Flames | None, now: float | None = None,
     else:
         L.append(f"État : en cours (récap mis à jour à {_hm(now)})")
     L.append(SEP)
+    if stats.blessing_prompts:
+        L.append(f"!!! CHOISIR UNE BÉNÉDICTION !!! Le jeu en propose une au cristal "
+                 f"(reset de 16 h / 17 h) ; le bot a cliqué « Do nothing » "
+                 f"{stats.blessing_prompts} fois.")
+        L.append(SEP)
 
     # --- Flammes : en haut, c'est ce qu'on doit voir en premier.
     if stats.flames_used:

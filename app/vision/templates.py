@@ -158,6 +158,9 @@ T = {
     # Menu du cristal de téléportation : mot « Return » (sa hauteur dépend du
     # nombre de zones), cherché dans la colonne du menu.
     "crystal_return":    Template("crystal_return",    Box("center", -34, 151, 66, 22)),
+    # Bénédiction du jour (après le reset de 16 h / 17 h, au cristal) : début
+    # « Blessing of » d'un bouton (le nom change chaque jour), cherché dans le menu.
+    "blessing_of":       Template("blessing_of",       Box("center", -104, 117, 112, 24)),
     # Vidage des inventaires (Ghost Castle) : fiche d'un perso onglet
     # Inventory (titre « Inventory »), fenêtre « Item List », icône « (i) » au
     # bout de chaque ligne d'objet, bouton « Put in Storage ».

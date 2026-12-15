@@ -13,7 +13,7 @@ from enum import Enum
 import cv2
 import numpy as np
 
-from app.core.layout import (CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
+from app.core.layout import (BLESSING_MENU, CRYSTAL_MENU, DEFEAT_FLAMES, DISARM_BAR, MAP_AREA,
                               SPELL_TARGET_ICONS, Box)
 from app.vision.disarm_gauge import read_gauge
 from app.vision.inventory import PUT_REGION, ItemRow, read_rows
@@ -39,6 +39,7 @@ class Screen(str, Enum):
     SPELL_LIST = "liste_sorts"
     SPELL_TARGET = "sort_cible"
     CRYSTAL = "cristal"
+    BLESSING = "benediction"
     INVENTORY = "inventaire"
     ITEM_LIST = "liste_objets"
     UNKNOWN = "inconnu"
@@ -196,6 +197,13 @@ def classify(frame: np.ndarray) -> ScreenState:
         sc["crystal_return"] = round(score, 3)
         if box is not None:
             return ScreenState(Screen.CRYSTAL, sc, button=box)
+        # Sans « Return » : choix de la bénédiction du jour (après le reset de
+        # 16 h / 17 h, à chaque passage au cristal tant qu'on n'a pas choisi).
+        # « Do nothing » est le bouton à cliquer.
+        score, _ = find(frame, "blessing_of", BLESSING_MENU)
+        sc["blessing_of"] = round(score, 3)
+        if score >= T["blessing_of"].threshold:
+            return ScreenState(Screen.BLESSING, sc, button=T["chest_nothing"].box)
     if ok("reward_text") or ok("reward_auto"):
         return ScreenState(Screen.REWARD, sc)
     # « Dungeon Select » sous le titre : le fond change d'un donjon à l'autre

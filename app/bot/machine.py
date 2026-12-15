@@ -367,6 +367,10 @@ class Bot:
                                                   Screen.LOADING, Screen.DEFEAT):
             reason, self.dead_companion = self.dead_companion, None
             self.pause(reason, now)
+        if screen == Screen.BLESSING:
+            self.stats.blessing_prompts += 1
+            log.warning("BÉNÉDICTION du jour à choisir (proposée %d fois) : « Do nothing ».",
+                        self.stats.blessing_prompts)
         if screen == Screen.WHO_OPENS:
             self.m.opener_clicked = None
             self.m.doubt_saved = False
@@ -823,6 +827,15 @@ class Bot:
         if st.button is None:
             return
         self._try_click("Return", st.button, now)
+
+    def _on_blessing(self, now: float, st: ScreenState, idle: float) -> None:
+        """Choix de la bénédiction du jour (après le reset de 16 h / 17 h, à
+        chaque passage au cristal tant que l'utilisateur n'a pas choisi) :
+        « Do nothing » ramène au menu du cristal. Le choix reste à l'utilisateur."""
+        if self.m.objective != EXIT:
+            self.pause("choix de bénédiction alors que le tour n'est pas fini", now)
+            return
+        self._try_click("Do nothing", st.button, now)
 
     def _flame_back(self, t: float) -> str:
         w = self.flames.wait_s(t)

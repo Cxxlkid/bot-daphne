@@ -45,6 +45,7 @@ RULES: list[tuple[re.Pattern, str, str | None]] = [
     (re.compile(r"^Compagnon mort"), "warn", "Compagnon mort : résurrection"),
     (re.compile(r"^Résurrection : reussi"), "ok", "Résurrection réussie"),
     (re.compile(r"^Résurrection : (.*?) \("), "warn", r"Résurrection : \1"),
+    (re.compile(r"^BÉNÉDICTION"), "warn", "Bénédiction du jour à choisir (Do nothing cliqué)"),
     (re.compile(r"^POISON"), "warn", None),
     (re.compile(r"^Poison soigné"), "ok", None),
     (re.compile(r"^Retour en exploration avant la fin du soin"), "warn", None),
