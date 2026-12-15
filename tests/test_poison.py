@@ -32,7 +32,9 @@ class TestCaptures(unittest.TestCase):
                  ("28_fiche_perso_stats", Screen.CHAR_SHEET, ()),
                  ("29_liste_sorts_sans_latumofis", Screen.SPELL_LIST, ()),
                  ("30_liste_sorts_latumofis", Screen.SPELL_LIST, ()),
-                 ("02_exploration_hud", Screen.EXPLORATION, ())]
+                 ("02_exploration_hud", Screen.EXPLORATION, ()),
+                 # Joan Darku, fortitude basse (41) : cadre bleu-violet, PAS du poison (15/12).
+                 ("42_fortitude_basse_cadre_violet", Screen.EXPLORATION, ())]
         for name, screen, poisoned in cases:
             path = next(REF.glob(f"{name}.*"))
             img = cv2.imread(str(path))
