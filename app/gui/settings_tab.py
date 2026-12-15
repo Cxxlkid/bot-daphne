@@ -381,6 +381,24 @@ class SettingsTab(QWidget):
         self.saved.emit(cfg)
         return True
 
+    def save_profile(self, profile: str) -> bool:
+        """Change seulement le profil enregistré (choix sur le tableau de
+        bord). Les autres modifications en cours du formulaire restent en
+        attente, ni enregistrées ni perdues."""
+        if self.locked or profile == self.saved_cfg.profile:
+            return False
+        cfg = replace(self.saved_cfg, profile=profile)
+        if cfg.validate():
+            return False
+        self._save_fn(cfg)
+        self.saved_cfg = cfg
+        self._loading = True
+        self.rows["profile"].put(cfg)
+        self._loading = False
+        self.refresh()
+        self.saved.emit(cfg)
+        return True
+
     def defaults(self) -> None:
         ans = QMessageBox.question(self, tr("btn_defaults"), tr("defaults_confirm"))
         if ans == QMessageBox.Yes:

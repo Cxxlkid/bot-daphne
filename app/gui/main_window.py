@@ -219,12 +219,14 @@ class MainWindow(QMainWindow):
 
         top = QHBoxLayout()
         top.addWidget(QLabel(tr("profile")))
-        # Affichage seul : le profil se choisit dans Réglages (bot arrêté).
-        # Montre celui du bot en marche, sinon celui des réglages enregistrés.
+        # Bot arrêté : on change le profil ici (enregistré aussitôt, comme
+        # dans Réglages). Bot en marche : grisé, montre le profil du bot.
         self.profile = QComboBox()
-        self.profile.setEnabled(False)
+        for p in PROFILES.values():
+            self.profile.addItem(p.name, p.id)
         self.profile.setMinimumWidth(360)
         self.profile.setToolTip(tr("profile_where"))
+        self.profile.activated.connect(self._pick_profile)
         top.addWidget(self.profile)
         top.addStretch(1)
         if self.observe:
@@ -357,11 +359,18 @@ class MainWindow(QMainWindow):
 
     def _show_profile(self, alive: bool) -> None:
         cfg = self.cfg if alive and self.cfg else self.settings.saved_cfg
-        p = PROFILES.get(cfg.profile)
-        name = p.name if p else cfg.profile
-        if self.profile.currentText() != name:
-            self.profile.clear()
-            self.profile.addItem(name)
+        i = self.profile.findData(cfg.profile)
+        if i >= 0 and i != self.profile.currentIndex():
+            self.profile.blockSignals(True)
+            self.profile.setCurrentIndex(i)
+            self.profile.blockSignals(False)
+        self.profile.setEnabled(not alive)
+
+    def _pick_profile(self, index: int) -> None:
+        """Choix sur le tableau de bord, bot arrêté."""
+        if not self.running():
+            self.settings.save_profile(self.profile.itemData(index))
+        self._show_profile(self.running())
 
     def running(self) -> bool:
         return self.thread is not None and self.thread.is_alive()

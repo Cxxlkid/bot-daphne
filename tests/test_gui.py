@@ -20,12 +20,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from app.bot import runner as runner_mod  # noqa: E402
 from app.bot.calibration import Calibration  # noqa: E402
 from app.bot.config import Config  # noqa: E402
 from app.bot.flames import Flames  # noqa: E402
+from app.bot.profiles import PROFILES  # noqa: E402
 from app.bot.revive_learn import ReviveLearner  # noqa: E402
 from app.bot.runner import BotRunner, Snapshot  # noqa: E402
 from app.gui import i18n, placement  # noqa: E402
@@ -215,6 +216,31 @@ class TestWindow(unittest.TestCase):
         self.assertTrue(w.btn_start.isEnabled())
         self.assertTrue((self.dir / "recap.txt").exists())
         self.assertTrue(any("Arrêt" in t for t in self.texts()))
+
+    def test_profil_sur_le_tableau_de_bord(self):
+        # 15/12 : la liste était grisée, en affichage seul. Bot arrêté, on
+        # choisit ici ; seul le profil est enregistré, le reste du formulaire
+        # des Réglages garde ses modifications en attente.
+        w, saved = self.win, []
+        w.settings._save_fn = saved.append
+        w.load_config = lambda: saved[-1]                   # le bot relit ce qui est enregistré
+        self.assertTrue(w.profile.isEnabled())
+        self.assertEqual(w.profile.count(), len(PROFILES))
+        spin = w.settings.rows["revive_max_attempts"].widget
+        spin.setValue(5 if Config().revive_max_attempts != 5 else 4)  # modif. en cours
+        i = w.profile.findData("alabaster_b1f_b2f")
+        w.profile.setCurrentIndex(i)
+        w.profile.activated.emit(i)
+        self.assertEqual([c.profile for c in saved], ["alabaster_b1f_b2f"])
+        self.assertEqual(saved[0].revive_max_attempts, Config().revive_max_attempts)
+        self.assertEqual(w.settings.rows["profile"].widget.currentData(), "alabaster_b1f_b2f")
+        self.assertTrue(w.settings.dirty())                 # la modif. en cours reste
+        with mock.patch("app.gui.main_window.QMessageBox.question",
+                        return_value=QMessageBox.No):       # « enregistrer avant ? » : non
+            w.start()
+        self.assertTrue(wait_until(lambda: self.state() == "marche"))
+        self.assertFalse(w.profile.isEnabled())             # bot en marche : grisé
+        self.assertEqual(w.runner.cfg.profile, "alabaster_b1f_b2f")
 
     def test_jeu_absent(self):
         self.win.find_game = lambda title: None
