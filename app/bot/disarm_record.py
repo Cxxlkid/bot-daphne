@@ -1,7 +1,7 @@
 """Enregistrement d'un mini-jeu de désamorçage et mesures après un clic.
 
 Même format que tools/recorder.py (fichiers .npz rejouables avec
-tools/simulate_disarm.py), plus un .json avec les événements du solveur.
+tools/simulate_disarm.py, retiré le 15/12 : historique git), plus un .json avec les événements du solveur.
 """
 from __future__ import annotations
 

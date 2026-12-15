@@ -23,7 +23,7 @@ from app.vision.hearts import (DIGIT_DIR, cell_has_ink, cell_patch, number_crop,
 
 S1 = "captures/sessions/20261212_165054/screens/"
 S2 = "captures/sessions/20261212_171755/screens/"
-LIVE = "captures/hearts_live/"   # captures 1440p du bot en jeu (logs/incidents)
+LIVE = "captures/hearts_live/"   # captures 1440p du bot en jeu (supprimées par erreur le 15/12)
 
 # Cœurs relevés à la main, cartes 1, 3, 4, 5, 6 (la carte 2 n'affiche pas de cœur).
 _A = {1: 100, 3: 100, 4: 90, 5: 90, 6: 100}
@@ -68,6 +68,8 @@ def main() -> None:
     samples: dict[str, list[np.ndarray]] = defaultdict(list)
     bad = 0
     for rel, truth in HEART_TRUTH.items():
+        if not (ROOT / rel).exists():          # hearts_live perdues au ménage du 15/12
+            continue
         frame = cv2.imread(str(ROOT / rel))
         if frame is None:
             print(f"absent : {rel}")

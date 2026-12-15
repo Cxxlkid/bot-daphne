@@ -297,7 +297,7 @@ Codé et testé hors écran (163 tests). **Reste à voir sur le jeu** (l'onglet 
 
 Pas encore fait : le réglage « Rester visible pendant que le bot tourne (2e écran) » de §3.4 (aujourd'hui la fenêtre se place seule, `placement.py`).
 
-Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<thème>.png` (faux jeu, données d'exemple).
+Captures : `g4_recap_<thème>.png` (vrai récap du 13/12), `g4_verification_<thème>.png` (retirées le 15/12 avec l'onglet).
 
 ## 13. Reprise (prévue le 15/12)
 

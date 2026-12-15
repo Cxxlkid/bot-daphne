@@ -618,3 +618,5 @@ Prochaine collecte : une séance ciblée sur les **coffres durs** (enregistreur 
 - Surveillance des PV : soin automatique ou arrêt du bot sous un seuil critique.
 - Gestion de l'inventaire des persos plein.
 - Notifications (Discord ou autre) en cas d'arrêt ou de blocage.
+
+> **Ménage du 15/12** : les outils d'étude du début (`tools/click_test.py`, `analyze_disarm.py`, `simulate_disarm.py`, `disarm_live.py`, `check_layout.py`, `test_screens.py`) ont été retirés du dépôt ; ils restent dans l'historique git. Restent : `snap.py`, `recorder.py`, `make_templates.py`, `make_digit_templates.py`, `watch.py`, `build_exe.py`.

@@ -1,6 +1,6 @@
 """Mini-jeu de désamorçage, en production (appelé par la machine à états).
 
-Différences avec l'outil de test tools/disarm_live.py :
+Différences avec l'outil de test tools/disarm_live.py (retiré le 15/12, historique git) :
 - jusqu'à 2 essais (le bot n'appuie jamais sur « × », qui ferait disparaître
   un coffre lâché par un ennemi) ;
 - coffre dur sans passage sûr : au bout de `disarm_bet_after_s`, on parie sur

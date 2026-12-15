@@ -74,7 +74,7 @@ DISARM_CANCEL = Box("center", -248, 193, 60, 60)
 # --------------------------------------------------------------------------
 # Boutons cliqués par la machine à états (référence 1080p, centre de l'écran).
 # Mesurés sur les captures de référence et vérifiés avec les clics enregistrés
-# des séances du 12/12 (tools/check_layout.py dessine tout sur des captures).
+# des séances du 12/12 (tools/check_layout.py, retiré le 15/12 : historique git).
 
 # Exploration : icônes sous la minimap (mêmes zones que les modèles).
 ICON_CHEST = Box("top_right", -61, 225, 36, 36)
