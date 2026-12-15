@@ -10,6 +10,9 @@ INSTALLATION
    « Informations complémentaires », puis « Exécuter quand même ».
 
 AVANT LA PREMIÈRE SÉANCE
+- Onglet Installation (il s'ouvre tout seul au premier lancement) : suivre
+  les 3 étapes, jeu lancé. Si le bilan n'est pas « Prêt », cliquer sur
+  « Préparer l'envoi » et envoyer le zip créé sur le Bureau.
 - Onglet Réglages : choisir le profil de farm, les cases des ouvreurs de
   coffres et des healers, puis Enregistrer.
 - Le jeu doit rester visible : rien par-dessus. L'idéal est le jeu sur un
