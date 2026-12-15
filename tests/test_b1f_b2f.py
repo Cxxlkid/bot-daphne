@@ -1,6 +1,7 @@
-"""Profil Alabaster B1F → B2F (étape 5, INTERFACE §13) : coffres de B1F,
-escalier vers B2F par la grande carte (qu'il faut faire glisser), coffres de
-B2F, Sortie → cristal → Return."""
+"""Profil Alabaster B1F → B2F (étape 5, revu le 15/12) : coffres de B1F,
+escalier de GAUCHE vers la zone close de B2F par la grande carte (qu'il faut
+parfois faire glisser), coffres de B2F jusqu'à « route introuvable » ou plus de
+coffre, puis Sortie : le jeu ramène en B1F puis au Dungeon Select. Pas de cristal."""
 from __future__ import annotations
 
 import sys
@@ -62,13 +63,33 @@ class TestParcours(unittest.TestCase):
         s.run(Screen.NO_TREASURE, 1)
         s.run(Screen.EXPLORATION, 3.5)
         self.assertEqual(s.act.names()[-1], "icône sortie")
-        s.run(Screen.CRYSTAL, 1, button=L.CRYSTAL_MENU)
-        self.assertEqual(s.act.names()[-1], "Return")
+        s.run(Screen.EXPLORATION, 4, moving=True)
+        s.run(Screen.LOADING, 2)                     # remontée en B1F, toute seule
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône sortie")   # on continue vers la sortie
+        self.assertNotIn("minimap", s.act.names()[-3:])       # pas de relecture d'étage
         s.run(Screen.LOADING, 2)
         s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertNotIn("Return", s.act.names())
         self.assertEqual(s.stats.runs, 1)
         self.assertIsNone(s.bot.paused)
         self.assertEqual(s.act.names()[-1], "étage")
+
+    def test_b2f_route_introuvable_coffres_finis(self):
+        s = b1f_b2f()
+        to_stairs_map(s)
+        s.run(Screen.MAP, 1, map_title="map_alabaster_b1f", map_targets=STAIRS)
+        s.run(Screen.MAP, 1, map_title="map_alabaster_b1f", map_targets=AUTO)
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.EXPLORATION, 3.5)
+        s.run(Screen.MAP, 1, map_title="map_alabaster_b2f")
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+        s.run(Screen.EXPLORATION, 0.5, route_error=True)   # coffres dans l'autre partie de B2F
+        self.assertIsNone(s.bot.paused)
+        self.assertIsNone(s.bot.stopped)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
 
     def test_escalier_visible_pas_de_glissement(self):
         s = b1f_b2f()
@@ -103,43 +124,32 @@ class TestParcours(unittest.TestCase):
 
 @unittest.skipUnless(REC.exists(), "enregistrement absent")
 class TestEnregistrement(unittest.TestCase):
-    """Grande carte de B1F du 14/12 : à l'ouverture l'escalier est hors écran,
-    après glissement il est à droite (l'escalier de gauche, identique, ne
-    compte pas)."""
+    """Grande carte de B1F du 14/12. L'escalier de gauche (zone close de B2F)
+    est celui du profil ; celui de droite, identique, ne compte pas."""
 
     @staticmethod
     def state(n: str):
         return classify(cv2.imread(str(next(REC.glob(f"{n}_*.jpg")))))
 
-    def test_ouverture_escalier_hors_ecran(self):
-        st = self.state("00038")
-        self.assertEqual(st.map_title, "map_alabaster_b1f")
-        self.assertNotIn("stairs_b1f", st.map_targets)
-
-    def test_apres_glissement_escalier_de_droite(self):
-        for n in ("00040", "00041", "00042"):
+    def test_escalier_de_gauche(self):
+        for n in ("00038", "00040", "00041", "00042", "00043"):
             st = self.state(n)
+            self.assertEqual(st.map_title, "map_alabaster_b1f", n)
             self.assertIn("stairs_b1f", st.map_targets, n)
-            # Celui de gauche (zone close de B2F, à éviter) est mieux reconnu (1,0)
-            # sur ces images : il ne doit jamais être choisi.
-            self.assertGreater(st.map_targets["stairs_b1f"].x, 300, n)
+            self.assertLess(st.map_targets["stairs_b1f"].x, -300, n)   # jamais celui de droite
 
     def test_auto_move_apres_le_clic(self):
+        # Image du 14/12 après le clic sur l'escalier de droite : « Auto-Move »
+        # est reconnu par son image, quelle que soit la case.
         self.assertIn("auto_move", self.state("00043").map_targets)
 
     def test_bot_sur_les_images(self):
         s = b1f_b2f()
         to_stairs_map(s)
-        for n in ("00038", "00039"):
-            st = self.state(n)
-            s.run(st.screen, 2, map_title=st.map_title, map_targets=st.map_targets)
-        self.assertIn(DOWN, s.act.names())
-        st = self.state("00041")
+        st = self.state("00038")                     # ouverture : gauche déjà visible
         s.run(st.screen, 1, map_title=st.map_title, map_targets=st.map_targets)
         self.assertEqual(s.act.names()[-1], "escalier")
-        st = self.state("00043")
-        s.run(st.screen, 1, map_title=st.map_title, map_targets=st.map_targets)
-        self.assertEqual(s.act.names()[-1], "Auto-Move")
+        self.assertNotIn(DOWN, s.act.names())
 
 
 if __name__ == "__main__":

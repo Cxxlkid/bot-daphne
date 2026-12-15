@@ -61,7 +61,10 @@ PROFILES: dict[str, Profile] = {p.id: p for p in (
     Profile("alabaster_b1f_b2f", "Alabaster Wolf Den — B1F → B2F", "dungeon_alabaster",
             L.FLOOR_BUTTONS[0],
             (Floor("B1F", "map_alabaster_b1f", chests=True, stairs="stairs_b1f", map_drag=True),
-             Floor("B2F", "map_alabaster_b2f", chests=True))),
+             # Zone close de B2F (escalier de gauche) : « route introuvable »
+             # = coffres restants dans l'autre partie, donc finis. Puis Sortie,
+             # qui ramène seule en B1F puis au Dungeon Select (pas de cristal).
+             Floor("B2F", "map_alabaster_b2f", chests=True, far_chests=True))),
     Profile("ghost_castle", "Ghost Castle of the Northcleft — Zone 3 → 4", "dungeon_ghost",
             L.GHOST_ZONE3,
             (Floor("Zone 3", "map_zone3", chests=False, stairs="stairs_zone3"),

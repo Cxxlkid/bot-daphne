@@ -412,8 +412,9 @@ C'est aussi la vraie vérification de V1–V5 : compteurs, flammes, groupe (cœu
 
 Phase 6 : exe PyInstaller (penser à `app/gui/fonts/`), assistant de calibrage (le niveau « vérification » existe déjà avec l'onglet G4), test chez le frère.
 
-**Fait le 15/12** (étape 5, Alabaster B1F → B2F, code et tests, pas encore essayé en jeu) :
-- profil « Alabaster Wolf Den — B1F → B2F » : coffres de B1F → escalier vers B2F par la grande carte → coffres de B2F → Sortie → cristal → Return ;
-- la carte de B1F a **deux icônes d'escalier identiques**, toutes deux vers B2F. Celle de droite (prise par l'utilisateur le 14/12) mène au farm. Celle de gauche mène à une **zone close de B2F où il ne faut jamais aller** (réponse du 15/12). On ne cherche donc l'escalier que dans la moitié droite, puisque la carte ne bouge qu'en hauteur ;
-- escalier hors de l'écran : le bot fait glisser la carte 2 fois vers le bas, puis 4 fois vers le haut, avec 1,5 s entre deux glissements. S'il ne le trouve toujours pas, il se met en pause. Vérifié sur les images 38 à 43 de `20261214_162723` ;
-- « Auto-Move » apparaît au-dessus de la case (au château, en dessous) : il est cherché par son image, donc ça ne change rien.
+**Fait le 15/12** (étape 5, Alabaster B1F → B2F, code et tests, pas encore essayé en jeu). Le parcours a été **revu le 15/12** à la demande de l'utilisateur, et il n'y a plus de cristal :
+- **parcours** : coffres de B1F → **escalier de gauche** (vers une zone close de B2F) par la grande carte → coffres de cette zone → **Sortie**. Le jeu ramène seul en B1F, puis jusqu'à la sortie de B1F, d'où l'on revient au Dungeon Select ;
+- **B2F** : le message « The route to the destination cannot be found » veut dire qu'il reste des coffres dans l'autre partie de B2F. Les coffres sont donc finis, comme quand il n'y en a plus, et on prend la Sortie. 2 clics sur l'icône coffre sans bouger donnent le même résultat (même règle que la Zone 4 du château) ;
+- la carte de B1F a **deux icônes d'escalier identiques**, toutes deux vers B2F. On cherche celle de gauche, dans la moitié gauche seulement : la carte ne bouge qu'en hauteur. Sur l'enregistrement du 14/12, elle est visible dès l'ouverture de la carte ;
+- **escalier hors de l'écran** : le bot fait glisser la carte 2 fois vers le bas, puis 4 fois vers le haut, avec 1,5 s entre deux glissements. S'il ne le trouve toujours pas, il se met en pause ;
+- « Auto-Move » est cherché par son image, donc sa position (au-dessus ou en dessous de la case) ne change rien.

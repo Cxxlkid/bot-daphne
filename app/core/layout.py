@@ -104,11 +104,11 @@ ITEM_TABS = {
 
 # Grande carte : zone où l'on cherche les icônes (escalier) et « Auto-Move ».
 MAP_AREA = Box("center", -500, -420, 1000, 760)
-# Alabaster B1F : deux escaliers identiques sur la carte. Celui de droite mène
-# au farm de B2F ; celui de gauche, à une zone close de B2F où il ne faut
-# JAMAIS aller. On ne cherche donc que dans la moitié droite (la carte ne
-# bouge qu'à peine en largeur, ±22 px ; l'escalier de gauche est vers x = -344).
-STAIRS_B1F_AREA = Box("center", 100, -420, 400, 760)
+# Alabaster B1F : deux escaliers identiques sur la carte, tous deux vers B2F.
+# Le profil B1F → B2F prend celui de GAUCHE (zone close de B2F, décision du
+# 15/12) : on ne cherche que dans la moitié gauche (la carte ne bouge qu'à peine
+# en largeur, ±22 px ; gauche vers x = -344, droite vers x = +378).
+STAIRS_B1F_AREA = Box("center", -500, -420, 400, 760)
 # Faire glisser la grande carte (B1F plus haute que l'écran) : on appuie ici…
 MAP_DRAG_LOW = Box("center", -40, 230, 20, 20)
 MAP_DRAG_HIGH = Box("center", -40, -230, 20, 20)   # … et on relâche là (ou l'inverse)
