@@ -68,11 +68,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "inst_watch_done": {"fr": "Terminée · {u} écran(s) non reconnu(s) en capture.",
                         "en": "Finished · {u} unrecognized screen(s) captured."},
     "inst_s3": {"fr": "3. Bilan", "en": "3. Summary"},
-    "inst_s3_help": {"fr": "En cas de souci, « Préparer l'envoi » met sur le Bureau un zip à envoyer "
+    "inst_s3_help": {"fr": "En cas de souci, « Créer un rapport de dépannage » met sur le Bureau un zip à envoyer "
                            "(journaux, captures, réglages).",
-                     "en": "If something is wrong, “Prepare a report” puts a zip on the Desktop to "
+                     "en": "If something is wrong, “Create a troubleshooting report” puts a zip on the Desktop to "
                            "send (logs, screenshots, settings)."},
-    "inst_btn_bundle": {"fr": "Préparer l'envoi", "en": "Prepare a report"},
+    "inst_btn_bundle": {"fr": "Créer un rapport de dépannage", "en": "Create a troubleshooting report"},
     "inst_remind": {"fr": "Avant la première séance, dans l'onglet Réglages : profil, cases des ouvreurs et "
                           "des healers.",
                     "en": "Before the first session, in the Settings tab: profile, opener and healer slots."},

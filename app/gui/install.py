@@ -186,9 +186,9 @@ def summary(checks: list[Check] | None, seen: dict[str, int], unknown_saved: int
                       "Never recognized: " + ", ".join(m[1] for m in missing) + "."))
     if unknown_saved:
         lines.append((WARN, f"{unknown_saved} écran(s) non reconnu(s), en capture : "
-                      "les envoyer avec « Préparer l'envoi ».",
+                      "les envoyer avec « Créer un rapport de dépannage ».",
                       f"{unknown_saved} unrecognized screen(s), captured: "
-                      "send them with “Prepare a report”."))
+                      "send them with “Create a troubleshooting report”."))
     if ready:
         lines.insert(0, (OK, "Prêt : le bot reconnaît ce jeu.", "Ready: the bot recognizes this game."))
     return Summary(ready, lines)
@@ -223,7 +223,7 @@ def make_bundle(data: Path, dest_dir: Path, report: str, watch_dir: Path | None 
     """Zip à envoyer : bilan, réglages, journaux récents, récap, erreurs,
     captures d'incidents récentes et écrans non reconnus de l'étape 2."""
     dest_dir.mkdir(parents=True, exist_ok=True)
-    path = dest_dir / f"BotDaphne_envoi_{time.strftime('%Y%m%d_%H%M')}.zip"
+    path = dest_dir / f"BotDaphne_depannage_{time.strftime('%Y%m%d_%H%M')}.zip"
     logs = data / "logs"
 
     def newest(folder: Path, pattern: str, n: int) -> list[Path]:
