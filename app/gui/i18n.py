@@ -10,6 +10,8 @@ _lang = "fr"
 
 TEXTS: dict[str, dict[str, str]] = {
     "app_title": {"fr": "Farmeur Wizardry", "en": "Wizardry Farmer"},
+    "crash": {"fr": "Erreur imprévue : {e}\n\nDétails enregistrés dans :\n{path}",
+              "en": "Unexpected error: {e}\n\nDetails saved in:\n{path}"},
     "tab_dashboard": {"fr": "Tableau de bord", "en": "Dashboard"},
     "tab_settings": {"fr": "Réglages", "en": "Settings"},
     "tab_recap": {"fr": "Récap", "en": "Summary"},

@@ -15,9 +15,9 @@ import json
 import os
 import random
 from pathlib import Path
+from app.paths import DATA
 
-ROOT = Path(__file__).resolve().parents[2]
-CALIBRATION_PATH = ROOT / "calibration.json"
+CALIBRATION_PATH = DATA / "calibration.json"
 
 OFFSETS_MS = (0, 4, 8, 12)
 MASTER_MIN_SAMPLES = 12      # clics minimum sur un décalage avant de lui faire confiance

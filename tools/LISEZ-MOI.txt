@@ -1,0 +1,28 @@
+BOT DAPHNE — bot de farm pour Wizardry Variants Daphne (PC)
+=============================================================
+
+INSTALLATION
+1. Décompresser le zip où tu veux (Bureau, Documents…). Garder le dossier
+   BotDaphne entier : BotDaphne.exe a besoin du dossier _internal à côté.
+2. Double-cliquer sur BotDaphne.exe.
+3. Au premier lancement, Windows peut afficher « Windows a protégé votre
+   ordinateur » (le programme n'est pas signé) : cliquer sur
+   « Informations complémentaires », puis « Exécuter quand même ».
+
+AVANT LA PREMIÈRE SÉANCE
+- Onglet Réglages : choisir le profil de farm, les cases des ouvreurs de
+  coffres et des healers, puis Enregistrer.
+- Le jeu doit rester visible : rien par-dessus. L'idéal est le jeu sur un
+  écran et la fenêtre du bot sur l'autre.
+
+PENDANT
+- F8 : pause / reprise.   F9 : arrêt.
+- Le bot prend la souris : ne pas jouer en même temps (F8 d'abord).
+
+FICHIERS CRÉÉS À CÔTÉ DE BotDaphne.exe
+- config.json : tes réglages.
+- logs\ : journaux, récap (recap.txt) et captures des incidents
+  (logs\incidents). En cas de souci, ce sont eux qu'il faut envoyer.
+- logs\erreur_<date>.txt : détail d'une erreur imprévue, s'il y en a une.
+- flammes.json, calibration.json, revive.json : ce que le bot mémorise et
+  apprend. Ne pas les supprimer.

@@ -15,9 +15,9 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
+from app.paths import DATA
 
-ROOT = Path(__file__).resolve().parents[2]
-REVIVE_PATH = ROOT / "revive.json"
+REVIVE_PATH = DATA / "revive.json"
 
 LATENCIES_MS = (20, 30, 40)
 DEFAULT_LATENCY_MS = 30

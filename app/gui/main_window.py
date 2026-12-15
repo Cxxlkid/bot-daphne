@@ -35,10 +35,11 @@ from app.gui.settings_tab import SettingsTab
 from app.gui.recap_tab import RecapTab
 from app.gui.check_tab import CheckTab
 from app.gui.widgets import Vignette
+from app.paths import DATA, GUI, LOGS
+from app.version import VERSION
 
-ROOT = Path(__file__).resolve().parents[2]
-THEME = Path(__file__).with_name("theme.qss")
-BANNER = ROOT / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
+THEME = GUI / "theme.qss"
+BANNER = DATA / "perso" / "banniere.png"     # personnalisation (mèmes) : plus tard, voir §2
 POLL_MS = 500
 SAMPLE_S = 30           # historique du rythme : un point toutes les 30 s
 
@@ -132,7 +133,7 @@ def should_notify(prev: Snapshot | None, snap: Snapshot) -> str | None:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, log_dir: Path = ROOT / "logs", observe: bool = False,
+    def __init__(self, log_dir: Path = LOGS, observe: bool = False,
                  runner_factory: RunnerFactory | None = None,
                  load_config: Callable[[], Config] = config_mod.load,
                  save_config: Callable[[Config], None] = config_mod.save,
@@ -165,7 +166,7 @@ class MainWindow(QMainWindow):
         # Rythme de la session : (heure, coffres cumulés, cœur estimé par case).
         self.history: list[tuple[float, int, dict[int, int]]] = []
 
-        self.setWindowTitle(tr("app_title") + (" — observation" if observe else ""))
+        self.setWindowTitle(self._title())
         self.setWindowIcon(app_icon())
         self.resize(920, 760)
         self._build()
@@ -382,10 +383,15 @@ class MainWindow(QMainWindow):
         if changed:
             self._rebuild()
 
+    def _title(self) -> str:
+        """Titre : nom, version de l'exe (pas en développement), mode observation."""
+        return (tr("app_title") + ("" if VERSION == "dev" else f" ({VERSION})")
+                + (" — observation" if self.observe else ""))
+
     def _rebuild(self) -> None:
         """Reconstruit la fenêtre (changement de langue), onglet courant gardé."""
         index = self.tabs.currentIndex()
-        self.setWindowTitle(tr("app_title") + (" — observation" if self.observe else ""))
+        self.setWindowTitle(self._title())
         self._build()
         self.tabs.setCurrentIndex(index)
         self.last_seq = 0

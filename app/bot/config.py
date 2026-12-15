@@ -13,9 +13,9 @@ from pathlib import Path
 
 from app.bot.profiles import DEFAULT_PROFILE, PROFILES
 from app.core.window import DEFAULT_TITLE
+from app.paths import DATA
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG_PATH = ROOT / "config.json"
+CONFIG_PATH = DATA / "config.json"
 THEMES = ("daphne", "abysse", "graphite")   # voir app/gui/themes.py
 
 

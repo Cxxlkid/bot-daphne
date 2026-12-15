@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from app.paths import GUI
 
-TEMPLATE = Path(__file__).with_name("theme.qss")
+TEMPLATE = GUI / "theme.qss"
 
 # Clés communes : fonds (bg, pane, panel, card, card_hi, list_bg, input_bg),
 # filets (line, line_hi, input_border), textes (text, muted, help, title,
@@ -71,7 +72,7 @@ _current = DEFAULT
 
 # Polices embarquées (licence libre OFL, voir app/gui/fonts/). Si l'une ne se
 # charge pas, les thèmes reprennent la police de secours, présente sous Windows.
-FONTS_DIR = Path(__file__).with_name("fonts")
+FONTS_DIR = GUI / "fonts"
 EMBEDDED = {"Cinzel": ("Cinzel.ttf", "Palatino Linotype")}
 _fonts_loaded = False
 

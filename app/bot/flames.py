@@ -16,11 +16,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from app.paths import DATA
 
 log = logging.getLogger("bot")
 
-ROOT = Path(__file__).resolve().parents[2]
-FLAMES_PATH = ROOT / "flammes.json"
+FLAMES_PATH = DATA / "flammes.json"
 KEEP = 50                    # on garde l'historique des 50 dernières flammes
 
 

@@ -12,14 +12,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import cv2
 import numpy as np
 
 from app.core.layout import REF_H, Box
+from app.paths import TEMPLATES
 
-TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "assets" / "templates"
+TEMPLATE_DIR = TEMPLATES
 
 
 @dataclass(frozen=True)

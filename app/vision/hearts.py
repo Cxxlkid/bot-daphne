@@ -19,14 +19,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import cv2
 import numpy as np
 
 from app.core import layout as L
+from app.paths import TEMPLATES
 
-DIGIT_DIR = Path(__file__).resolve().parents[2] / "assets" / "templates" / "digits"
+DIGIT_DIR = TEMPLATES / "digits"
 
 # Le nombre est aligné à droite, chiffres de largeur fixe (~10 px en 1080p).
 # Cases dans la zone découpée (54×21 px de référence), de droite à gauche :

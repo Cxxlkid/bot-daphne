@@ -11,16 +11,40 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
+import traceback
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from app.paths import FROZEN, LOGS  # noqa: E402
+
+if FROZEN:
+    # Exe sans console : stdout / stderr n'existent pas. On les écrit dans
+    # logs/console.txt pour garder les messages de Qt et de Python.
+    LOGS.mkdir(parents=True, exist_ok=True)
+    sys.stdout = sys.stderr = open(LOGS / "console.txt", "a", encoding="utf-8", buffering=1)
+
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from app.bot import config as config_mod  # noqa: E402
 from app.gui import i18n  # noqa: E402
 from app.gui.main_window import MainWindow, load_theme  # noqa: E402
+
+
+def report_crash(kind, value, tb) -> None:
+    """Erreur imprévue : écrite dans logs/erreur_<date>.txt et montrée dans
+    une fenêtre, au lieu d'une fermeture sans un mot."""
+    text = "".join(traceback.format_exception(kind, value, tb))
+    path = LOGS / f"erreur_{time.strftime('%Y%m%d_%H%M%S')}.txt"
+    try:
+        LOGS.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError:
+        pass
+    print(text, file=sys.stderr)
+    if QApplication.instance() is not None:
+        QMessageBox.critical(None, i18n.tr("app_title"), i18n.tr("crash", path=path, e=value))
 
 
 def main() -> int:
@@ -29,6 +53,7 @@ def main() -> int:
     ap.add_argument("--langue", choices=i18n.LANGS, default=None,
                     help="remplace la langue choisie dans les réglages")
     args = ap.parse_args()
+    sys.excepthook = report_crash
     try:
         cfg = config_mod.load()
         lang, theme = cfg.language, cfg.theme
@@ -40,7 +65,7 @@ def main() -> int:
     app.setApplicationName(i18n.tr("app_title"))
     app.setStyleSheet(load_theme(theme))
     app.setQuitOnLastWindowClosed(True)
-    win = MainWindow(ROOT / "logs", observe=args.observation)
+    win = MainWindow(LOGS, observe=args.observation)
     win.show()
     return app.exec()
 

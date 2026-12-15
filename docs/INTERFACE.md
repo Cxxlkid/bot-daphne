@@ -418,3 +418,14 @@ Phase 6 : exe PyInstaller (penser à `app/gui/fonts/`), assistant de calibrage (
 - la carte de B1F a **deux icônes d'escalier identiques**, toutes deux vers B2F. On cherche celle de gauche, dans la moitié gauche seulement : la carte ne bouge qu'en hauteur. Sur l'enregistrement du 14/12, elle est visible dès l'ouverture de la carte ;
 - **escalier hors de l'écran** : le bot fait glisser la carte 2 fois vers le bas, puis 4 fois vers le haut, avec 1,5 s entre deux glissements. S'il ne le trouve toujours pas, il se met en pause ;
 - « Auto-Move » est cherché par son image, donc sa position (au-dessus ou en dessous de la case) ne change rien.
+
+## 14. Phase 6, étape 1 : l'exe (15/12 au soir)
+
+Conception validée le 15/12 : **un dossier** `BotDaphne\` livré en zip (plutôt qu'un seul `.exe` : démarrage en 1–2 s au lieu de 5–10, moins d'alertes antivirus).
+- **Fabrication** : `.venv\Scripts\python tools\build_exe.py` → `dist\BotDaphne\` et `dist\BotDaphne_<date>.zip` (≈ 77 Mo, 206 Mo décompressé). PyInstaller dans le venv seulement.
+- **Chemins** : `app/paths.py`. `RES` = ressources en lecture seule (images, thème, polices : `_internal\` dans l'exe) ; `DATA` = données de chaque PC (config.json, flammes.json, calibration.json, revive.json, logs\) à côté de `BotDaphne.exe`. En développement, les deux valent la racine du dépôt.
+- **Livré** : le programme, `LISEZ-MOI.txt` (`tools/LISEZ-MOI.txt`), `calibration.json` et `revive.json` comme point de départ des apprentissages. **Pas livrés** : `config.json` (réglages de ce PC) et `flammes.json` (état du compte).
+- **Sans console** : stdout / stderr vont dans `logs\console.txt` ; une erreur imprévue est écrite dans `logs\erreur_<date>.txt` et montrée dans une fenêtre.
+- **Version** dans le titre de la fenêtre (date et commit, écrits dans `app/_version.py` à la fabrication ; « dev » sinon).
+- Retirés du dossier : la vidéo d'OpenCV (40 Mo) et l'OpenGL logiciel de Qt (20 Mo), inutiles au bot.
+- Décidé le 15/12 : l'onglet Vérification sera retiré de la fenêtre et fondu dans l'assistant de calibrage (étape 2).

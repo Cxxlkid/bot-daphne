@@ -15,8 +15,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+from app.paths import DATA
 
-ROOT = Path(__file__).resolve().parents[2]
 UNKNOWN = "inconnu"
 UNKNOWN_SAVE_AFTER_S = 1.0
 COVER_CHECK_EVERY = 300
@@ -57,7 +57,7 @@ def _default_save(path: Path, frame) -> None:
 
 
 class Watcher:
-    def __init__(self, title: str, out_root: Path = ROOT / "captures" / "watch",
+    def __init__(self, title: str, out_root: Path = DATA / "captures" / "watch",
                  capture: Callable = _default_capture, classify: Callable = _default_classify,
                  visible: Callable = _default_visible, save: Callable = _default_save,
                  clock: Callable[[], float] = time.time, pause_s: float = FRAME_PAUSE_S):
