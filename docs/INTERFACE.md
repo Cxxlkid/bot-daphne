@@ -110,7 +110,7 @@ La phase 5 prépare la place sans faire le travail complet :
 | G3 ✅ | Onglet Réglages (grille des cases, validation, enregistrement), français / anglais | tests : chaque réglage aller-retour fenêtre → `config.json` → `Config` ; valeurs fausses refusées |
 | G4 ✅ (code) | Onglets Récap et Vérification (§12) | tests ; reste : vérification à la main sur le jeu |
 | G5 | Profils (structure, migration du `config.json` actuel) | tests de migration |
-| G6 | Séance longue lancée depuis la fenêtre | ≥ 1 h sans intervention |
+| G6 ✅ (château) | Séance longue lancée depuis la fenêtre | Ghost Castle clos le 15/12 : 55 min (12 tours puis blocage torche, corrigé) + 20 min / 10 tours sans blocage, bénédiction du jour gérée |
 
 Puis phase 6 : exe PyInstaller, assistant de calibrage, test chez ton frère.
 
