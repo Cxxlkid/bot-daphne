@@ -429,3 +429,11 @@ Conception validée le 15/12 : **un dossier** `BotDaphne\` livré en zip (plutô
 - **Version** dans le titre de la fenêtre (date et commit, écrits dans `app/_version.py` à la fabrication ; « dev » sinon).
 - Retirés du dossier : la vidéo d'OpenCV (40 Mo) et l'OpenGL logiciel de Qt (20 Mo), inutiles au bot.
 - Décidé le 15/12 : l'onglet Vérification sera retiré de la fenêtre et fondu dans l'assistant de calibrage (étape 2).
+
+## 15. Phase 6, étape 2 : onglet « Installation » (15/12 au soir)
+
+Remplace l'onglet Vérification. S'ouvre tout seul au premier lancement (pas de `config.json`). Le bot ne clique jamais pendant ces étapes, impossibles pendant qu'il tourne. Code : `app/gui/install.py` (logique, sans Qt) et `app/gui/install_tab.py`.
+1. **Contrôles automatiques** (« Contrôler ») : jeu trouvé ; image en 16:9 (⚠ sinon) et assez grande ; mise à l'échelle Windows (info) ; jeu visible à 90 % au moins (❌ sinon) ; fenêtre du bot hors du jeu (⚠ et bouton « Mettre la fenêtre du bot sur l'autre écran », ou réduction s'il n'y a qu'un écran) ; une capture de l'écran et l'écran reconnu.
+2. **Reconnaissance guidée** (« Commencer ») : le Watcher compte les écrans vus. Obligatoires : sélection du donjon, exploration, grande carte, combat, coffre Open / Do nothing, choix de l'ouvreur, récompense. Facultatifs : mini-jeu, cristal, « No treasure chests », défaite. L'étape s'arrête seule quand tout l'obligatoire est vu ; un écran inconnu resté 1 s est capturé.
+3. **Bilan** : « Prêt » si aucune erreur à l'étape 1 et tout l'obligatoire vu (un ⚠ ne bloque pas). « Préparer l'envoi » : zip sur le Bureau avec le bilan, `config.json`, les 5 derniers journaux, recap, erreurs, console, 60 dernières captures d'incidents et les écrans inconnus de l'étape 2 (pas `flammes.json`).
+- Retirée le 15/12 : l'étape « apprendre un bouton d'étage » (le frère a la même progression : boutons au même endroit). À reprendre si un profil vise un étage qu'il n'a pas.

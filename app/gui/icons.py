@@ -299,6 +299,17 @@ def _warning(p):
     _dot(p, 12, 17, 1)
 
 
+@_icon("tick")
+def _tick(p):
+    p.drawPolyline(_P(4.5, 12.5, 9.8, 17.8, 19.5, 6.5))
+
+
+@_icon("cross")
+def _cross(p):
+    p.drawLine(QPointF(6, 6), QPointF(18, 18))
+    p.drawLine(QPointF(18, 6), QPointF(6, 18))
+
+
 @_icon("window")
 def _window(p):
     p.drawRoundedRect(QRectF(3, 5, 18, 14), 1.5, 1.5)

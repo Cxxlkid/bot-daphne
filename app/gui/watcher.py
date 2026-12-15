@@ -34,6 +34,12 @@ class WatchState:
     saved: list[str] = field(default_factory=list)          # images enregistrées
     changes: list[tuple[float, str, float]] = field(default_factory=list)  # (heure, écran, durée du précédent)
     error: str = ""
+    seen: dict = field(default_factory=dict)    # écran (sans détail) → nombre d'apparitions
+
+
+def screen_key(label: str) -> str:
+    """« combat (Spd ON, Auto ON) » → « combat »."""
+    return label.split(" ", 1)[0]
 
 
 def _default_capture(title: str):
@@ -89,7 +95,7 @@ class Watcher:
         with self._lock:
             s = self._state
             return WatchState(s.running, s.screen, s.since, s.frames, s.size, s.visible,
-                              list(s.saved), list(self._changes), s.error)
+                              list(s.saved), list(self._changes), s.error, dict(s.seen))
 
     def _set(self, **kw) -> None:
         with self._lock:
@@ -115,6 +121,9 @@ class Watcher:
                     with self._lock:
                         self._changes.appendleft((now, screen, now - since if last else 0.0))
                     last, since, saved_this = screen, now, False
+                    with self._lock:
+                        key = screen_key(screen)
+                        self._state.seen[key] = self._state.seen.get(key, 0) + 1
                     self._set(screen=screen, since=now)
                 elif screen == UNKNOWN and not saved_this and now - since >= UNKNOWN_SAVE_AFTER_S:
                     self.out_dir.mkdir(parents=True, exist_ok=True)

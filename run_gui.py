@@ -54,6 +54,7 @@ def main() -> int:
                     help="remplace la langue choisie dans les réglages")
     args = ap.parse_args()
     sys.excepthook = report_crash
+    first_run = not config_mod.CONFIG_PATH.exists()
     try:
         cfg = config_mod.load()
         lang, theme = cfg.language, cfg.theme
@@ -65,7 +66,7 @@ def main() -> int:
     app.setApplicationName(i18n.tr("app_title"))
     app.setStyleSheet(load_theme(theme))
     app.setQuitOnLastWindowClosed(True)
-    win = MainWindow(LOGS, observe=args.observation)
+    win = MainWindow(LOGS, observe=args.observation, first_run=first_run)
     win.show()
     return app.exec()
 

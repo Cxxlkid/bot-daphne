@@ -15,7 +15,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "tab_dashboard": {"fr": "Tableau de bord", "en": "Dashboard"},
     "tab_settings": {"fr": "Réglages", "en": "Settings"},
     "tab_recap": {"fr": "Récap", "en": "Summary"},
-    "tab_check": {"fr": "Vérification", "en": "Check"},
+    "tab_install": {"fr": "Installation", "en": "Setup"},
     "coming_g4": {"fr": "Cet onglet arrive à l'étape G4.", "en": "This tab arrives in step G4."},
     # Onglet Récap (G4)
     "recap_title": {"fr": "Récap de session", "en": "Session summary"},
@@ -38,26 +38,50 @@ TEXTS: dict[str, dict[str, str]] = {
                      "en": "Revive: {ok} success(es) out of {n} attempt(s); chosen setting: {lat} ms."},
     "learn_revive_none": {"fr": "Résurrection : pas encore d'essai.", "en": "Revive: no attempt yet."},
     # Onglet Vérification (G4)
-    "check_title": {"fr": "Vérifier la reconnaissance", "en": "Check screen recognition"},
-    "check_help": {"fr": "Le bot regarde le jeu et dit ce qu'il reconnaît, sans jamais cliquer ni toucher "
-                          "au clavier : tu peux jouer pendant ce temps. Les écrans inconnus sont enregistrés "
-                          "pour qu'on voie ce que c'était.",
-                   "en": "The bot watches the game and says what it recognizes, without ever clicking or "
-                         "typing: you can keep playing. Unknown screens are saved so we can see what they were."},
-    "btn_check_start": {"fr": "Lancer la vérification", "en": "Start checking"},
-    "btn_check_stop": {"fr": "Arrêter la vérification", "en": "Stop checking"},
+    "inst_title": {"fr": "Installation sur ce PC", "en": "Setup on this PC"},
+    "inst_intro": {"fr": "Trois étapes pour savoir si le bot va marcher sur ce PC, avant la première "
+                         "séance. Le bot ne clique jamais pendant ces étapes. À refaire après une "
+                         "mise à jour du jeu si quelque chose coince.",
+                   "en": "Three steps to know whether the bot will work on this PC, before the first "
+                         "session. The bot never clicks during these steps. Run again after a game "
+                         "update if something goes wrong."},
+    "inst_s1": {"fr": "1. Contrôles automatiques", "en": "1. Automatic checks"},
+    "inst_s1_help": {"fr": "Jeu lancé et visible. Rien à faire pendant le contrôle.",
+                     "en": "Game started and visible. Nothing to do during the check."},
+    "inst_btn_check": {"fr": "Contrôler", "en": "Check"},
+    "inst_btn_move": {"fr": "Mettre la fenêtre du bot sur l'autre écran",
+                      "en": "Move the bot window to the other screen"},
+    "inst_s2": {"fr": "2. Reconnaissance des écrans", "en": "2. Screen recognition"},
+    "inst_s2_help": {"fr": "Clique sur « Commencer », puis joue normalement : un tour de farm avec un "
+                           "combat et un coffre suffit. Chaque écran reconnu se coche. L'étape "
+                           "s'arrête seule quand tous les écrans obligatoires sont cochés.",
+                     "en": "Click “Start”, then play normally: one farming run with a battle and a "
+                           "chest is enough. Each recognized screen gets ticked. The step stops by "
+                           "itself once every required screen is ticked."},
+    "inst_btn_watch": {"fr": "Commencer", "en": "Start"},
+    "inst_btn_watch_stop": {"fr": "Terminer", "en": "Finish"},
+    "inst_required": {"fr": "Obligatoires", "en": "Required"},
+    "inst_optional": {"fr": "Facultatifs", "en": "Optional"},
+    "inst_watch_idle": {"fr": "Pas commencée.", "en": "Not started."},
+    "inst_watch_running": {"fr": "En cours — écran vu : {s} · {n}/{t} obligatoires · {u} non reconnu(s)",
+                           "en": "Running — screen seen: {s} · {n}/{t} required · {u} unrecognized"},
+    "inst_watch_done": {"fr": "Terminée · {u} écran(s) non reconnu(s) en capture.",
+                        "en": "Finished · {u} unrecognized screen(s) captured."},
+    "inst_s3": {"fr": "3. Bilan", "en": "3. Summary"},
+    "inst_s3_help": {"fr": "En cas de souci, « Préparer l'envoi » met sur le Bureau un zip à envoyer "
+                           "(journaux, captures, réglages).",
+                     "en": "If something is wrong, “Prepare a report” puts a zip on the Desktop to "
+                           "send (logs, screenshots, settings)."},
+    "inst_btn_bundle": {"fr": "Préparer l'envoi", "en": "Prepare a report"},
+    "inst_remind": {"fr": "Avant la première séance, dans l'onglet Réglages : profil, cases des ouvreurs et "
+                          "des healers.",
+                    "en": "Before the first session, in the Settings tab: profile, opener and healer slots."},
+    "inst_bundle_done": {"fr": "Zip prêt : {path}", "en": "Zip ready: {path}"},
+    "inst_bundle_error": {"fr": "Zip impossible : {e}", "en": "Could not create the zip: {e}"},
     "check_busy": {"fr": "Le bot tourne : la vérification attend qu'il soit arrêté.",
                    "en": "The bot is running: checking waits until it is stopped."},
-    "check_idle": {"fr": "Pas de vérification en cours.", "en": "No check running."},
-    "check_seen": {"fr": "Écran reconnu", "en": "Recognized screen"},
-    "check_for": {"fr": "depuis {t}", "en": "for {t}"},
-    "check_frames": {"fr": "{n} images analysées · jeu {w}×{h}", "en": "{n} frames analysed · game {w}×{h}"},
     "check_covered": {"fr": "Le jeu n'est visible qu'à {p} % : une fenêtre le recouvre.",
                       "en": "The game is only {p}% visible: a window covers it."},
-    "check_saved": {"fr": "Écran inconnu enregistré : {f}", "en": "Unknown screen saved: {f}"},
-    "check_changes": {"fr": "Changements d'écran", "en": "Screen changes"},
-    "check_change": {"fr": "{s}  (précédent : {d})", "en": "{s}  (previous: {d})"},
-    "check_folder": {"fr": "Écrans inconnus", "en": "Unknown screens"},
     "check_error": {"fr": "Vérification arrêtée : {e}", "en": "Check stopped: {e}"},
     "profile": {"fr": "Profil", "en": "Profile"},
     "profile_where": {"fr": "Parcours farmé. Se change ici ou dans Réglages, bot arrêté.",

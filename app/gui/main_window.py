@@ -33,7 +33,7 @@ from app.gui import i18n
 from app.gui.i18n import tr
 from app.gui.settings_tab import SettingsTab
 from app.gui.recap_tab import RecapTab
-from app.gui.check_tab import CheckTab
+from app.gui.install_tab import InstallTab
 from app.gui.widgets import Vignette
 from app.paths import DATA, GUI, LOGS
 from app.version import VERSION
@@ -76,7 +76,7 @@ STAT_ICONS = {
     "stat_disarm": "disarm", "stat_traps": "traps", "stat_revives": "revives",
     "stat_poison": "poison", "stat_defeats": "defeats",
 }
-TAB_ICONS = ["dashboard", "settings", "recap", "check"]
+TAB_ICONS = ["dashboard", "settings", "recap", "check"]     # le dernier : Installation
 
 
 class StatCard(QFrame):
@@ -139,7 +139,7 @@ class MainWindow(QMainWindow):
                  save_config: Callable[[Config], None] = config_mod.save,
                  find_game=get_game_window, feed: EventFeed | None = None,
                  manage_placement: bool = True, tray: bool = True,
-                 flames_path: Path | None = FLAMES_PATH):
+                 flames_path: Path | None = FLAMES_PATH, first_run: bool = False):
         super().__init__()
         self.flames_path = flames_path
         self.log_dir = log_dir
@@ -170,6 +170,8 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(app_icon())
         self.resize(920, 760)
         self._build()
+        if first_run:                    # 1er lancement (pas de config.json) : installation
+            self.tabs.setCurrentWidget(self.install)
         self.tray = self._build_tray() if tray and QSystemTrayIcon.isSystemTrayAvailable() else None
 
         self.timer = QTimer(self)
@@ -190,11 +192,13 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.settings, tr("tab_settings"))
         self.recap = RecapTab(self.log_dir)
         tabs.addTab(self.recap, tr("tab_recap"))
-        old_check = getattr(self, "check", None)
-        if old_check is not None:
-            old_check.stop()             # changement de langue : on repart à zéro
-        self.check = CheckTab(lambda: self.settings.saved_cfg.game_window_title, self.running)
-        tabs.addTab(self.check, tr("tab_check"))
+        old = getattr(self, "install", None)
+        if old is not None:
+            old.stop()                   # changement de langue : on repart à zéro
+        self.install = InstallTab(lambda: self.settings.saved_cfg.game_window_title, self.running,
+                                  gui_hwnd=lambda: int(self.winId()),
+                                  move_window=self._move_beside_game)
+        tabs.addTab(self.install, tr("tab_install"))
         tabs.setIconSize(QSize(18, 18))
         for i, name in enumerate(TAB_ICONS):
             tabs.setTabIcon(i, icons.qicon(name, "muted", on="title"))
@@ -441,9 +445,9 @@ class MainWindow(QMainWindow):
         self.poll()
 
     def _stop_check(self) -> None:
-        """Une seule capture du jeu à la fois : la vérification s'arrête
-        avant que le bot démarre."""
-        w = self.check.watcher
+        """Une seule capture du jeu à la fois : l'étape 2 de l'installation
+        s'arrête avant que le bot démarre."""
+        w = self.install.watcher
         if w is not None and w.running():
             w.stop()
             if w.thread is not None:
@@ -478,6 +482,19 @@ class MainWindow(QMainWindow):
         if self.minimize_while_running:
             self._add_event(Event(0, time.time(), tr("overlap_minimize"), "info"))
             self.showMinimized()
+
+    def _move_beside_game(self) -> None:
+        """Bouton de l'installation : fenêtre du bot sur l'écran sans le jeu."""
+        game = self.find_game(self.settings.saved_cfg.game_window_title)
+        if game is None:
+            return
+        c = game.client
+        hwnd = int(self.winId())
+        p = placement.plan(placement.window_rect(hwnd), (c.left, c.top, c.right, c.bottom),
+                           screens := placement.monitors())
+        if p.action == "move" and p.screen is not None:
+            r = placement.window_rect(hwnd)
+            placement.move_window(hwnd, screens[p.screen], (r[2] - r[0], r[3] - r[1]))
 
     def _restore(self) -> None:
         self.showNormal()

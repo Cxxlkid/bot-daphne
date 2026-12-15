@@ -23,7 +23,6 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from app.bot.calibration import Calibration  # noqa: E402
 from app.bot.config import Config  # noqa: E402
 from app.bot.revive_learn import ReviveLearner  # noqa: E402
-from app.gui.check_tab import CheckTab  # noqa: E402
 from app.gui.main_window import MainWindow  # noqa: E402
 from app.gui.recap_tab import RecapTab, learned_lines, recap_files  # noqa: E402
 from app.gui.watcher import UNKNOWN, Watcher  # noqa: E402
@@ -168,36 +167,14 @@ class TestVerification(unittest.TestCase):
         self.assertTrue(wait_until(lambda: not w.running()))
         self.assertIn("introuvable", w.state().error)
 
-    def test_onglet(self):
-        busy = [False]
-        tab = CheckTab(lambda: "jeu", lambda: busy[0],
-                       make_watcher=lambda title: self.watcher(["exploration"] * 3, visible=0.5))
-        self.addCleanup(tab.deleteLater)
-        tab.toggle()
-        self.assertTrue(wait_until(lambda: tab.watcher.state().frames == 3))
-        tab.poll()
-        self.assertEqual(tab.screen.text(), "exploration")
-        self.assertEqual(tab.changes.count(), 1)
-        tab.toggle()                                         # arrêter
-        self.assertTrue(wait_until(lambda: not tab.watcher.running()))
-        busy[0] = True
-        tab.poll()
-        self.assertFalse(tab.btn.isEnabled())                # le bot tourne : pas de vérification
-        tab.toggle()
-        self.assertFalse(tab.watcher.running())
-
-    def test_demarrer_le_bot_arrete_la_verification(self):
-        w = MainWindow(load_config=Config, save_config=lambda c: None, manage_placement=False,
-                       tray=False, flames_path=None, find_game=lambda title: None)
-        w.timer.stop()
-        self.addCleanup(w.deleteLater)
-        w.check.make_watcher = lambda title: self.watcher(["exploration"] * 100000)
-        w.check.toggle()
-        self.assertTrue(w.check.watcher.running())
-        from unittest import mock
-        with mock.patch("app.gui.main_window.QMessageBox.warning"):
-            w.start()                                        # jeu absent, mais vérification arrêtée
-        self.assertFalse(w.check.watcher.running())
+    def test_ecrans_vus_comptes(self):
+        w = self.watcher(["exploration", "combat (Spd ON, Auto ON)", "combat (Spd off, Auto ON)",
+                          "exploration"])
+        w.start()
+        self.assertTrue(wait_until(lambda: w.state().frames == 4))
+        w.stop()
+        self.assertTrue(wait_until(lambda: not w.running()))
+        self.assertEqual(w.state().seen, {"exploration": 2, "combat": 2})
 
 
 if __name__ == "__main__":
