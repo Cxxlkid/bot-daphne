@@ -50,6 +50,20 @@ class TestPaths(unittest.TestCase):
         self.assertIsInstance(VERSION, str)
 
 
+class TestApprentissagesDeDepart(unittest.TestCase):
+    def test_copies_seulement_si_absents(self):
+        with tempfile.TemporaryDirectory() as d:
+            seed, data = Path(d) / "depart", Path(d) / "BotDaphne"
+            seed.mkdir()
+            (seed / "calibration.json").write_text("depart", encoding="utf-8")
+            (seed / "revive.json").write_text("depart", encoding="utf-8")
+            self.assertEqual(paths.seed_learned(seed, data), ["calibration.json", "revive.json"])
+            # Le bot apprend, puis une nouvelle version est décompressée par-dessus.
+            (data / "calibration.json").write_text("appris ici", encoding="utf-8")
+            self.assertEqual(paths.seed_learned(seed, data), [])
+            self.assertEqual((data / "calibration.json").read_text(encoding="utf-8"), "appris ici")
+
+
 class TestCrash(unittest.TestCase):
     def test_erreur_ecrite_dans_un_fichier(self):
         import run_gui

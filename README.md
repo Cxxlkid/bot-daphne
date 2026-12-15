@@ -1,34 +1,56 @@
-# bot-wizardry-autoeme
+# Bot Daphne
 
-Bot de farm automatique pour **Wizardry Variants Daphne (PC)**. Conception complète : [docs/CONCEPTION.md](docs/CONCEPTION.md).
+Bot de farm automatique pour **Wizardry Variants Daphne (PC)** : il enchaîne les tours de donjon, les combats (Spd et Auto), ouvre les coffres et réussit leur mini-jeu de désamorçage, soigne le poison et la pétrification, relève un compagnon mort, vide les inventaires et décline la bénédiction du jour. Une fenêtre (PySide6) le lance et montre la séance en direct.
 
-État : **phase 0** (outils de capture et collecte de données). Le bot lui-même n'existe pas encore.
+## Utilisation (le programme livré)
 
-## Installation (développement)
+1. Télécharger `BotDaphne_<date>.zip` (dernière version publiée), le décompresser où on veut.
+2. Lancer `BotDaphne.exe` (programme non signé : « Informations complémentaires » → « Exécuter quand même »).
+3. Premier lancement : l'onglet **Installation** s'ouvre. Suivre les 3 étapes, jeu lancé.
+4. Onglet **Réglages** : profil de farm, cases des ouvreurs et des healers.
+5. Jeu sur un écran, fenêtre du bot sur l'autre, puis **▷ Démarrer**. **F8** = pause / reprise, **F9** = arrêt.
+
+Détails dans `LISEZ-MOI.txt`, livré avec le programme ([tools/LISEZ-MOI.txt](tools/LISEZ-MOI.txt)).
+
+Profils de farm : Alabaster Wolf Den B1F, B2F, B1F → B2F ; Ghost Castle of the Northcleft Zone 3 → 4.
+Jeu attendu : en anglais, image 16:9 (1920×1080, 2560×1440…).
+
+## Développement
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python run_gui.py                 # la fenêtre du bot
+.venv\Scripts\python run_bot.py                 # le bot en ligne de commande
 ```
 
-## Outils
+Tests (sans fenêtre visible) :
 
-| Commande | Rôle |
+```powershell
+$env:QT_QPA_PLATFORM = "offscreen"; .venv\Scripts\python -m unittest discover -s tests -q
+```
+
+Certains tests lisent des enregistrements de `captures/` (non versionné) et sont sautés s'ils manquent.
+
+Fabriquer le programme livré (PyInstaller, à installer dans le venv) :
+
+```powershell
+.venv\Scripts\python -m pip install pyinstaller
+.venv\Scripts\python tools\build_exe.py         # → dist\BotDaphne\ et dist\BotDaphne_<date>.zip
+```
+
+### Organisation
+
+| Dossier | Contenu |
 |---|---|
-| `.venv\Scripts\python tools\snap.py` | Capture PNG de la fenêtre du jeu → `captures/snaps/` |
-| `.venv\Scripts\python tools\recorder.py` | Enregistre une session de jeu → `captures/sessions/<date>/` (arrêt : **F10**) |
+| `app/core` | fenêtre du jeu, capture d'écran, souris et clavier, positions (référence 1920×1080) |
+| `app/vision` | reconnaissance des écrans (modèles d'images), cœurs, poison, mini-jeu |
+| `app/bot` | machine à états du bot, profils de farm, réglages, apprentissages, récap |
+| `app/gui` | fenêtre : tableau de bord, Réglages, Récap, Installation |
+| `assets/templates` | images de reconnaissance |
+| `tools` | `snap.py` (capture), `recorder.py` (enregistrer une séance, F10), `watch.py` (reconnaissance en direct), `make_templates.py` et `make_digit_templates.py` (refaire les images), `build_exe.py` |
+| `docs` | [CONCEPTION.md](docs/CONCEPTION.md) (conception du bot), [INTERFACE.md](docs/INTERFACE.md) (fenêtre, profils, phase 6), captures de référence |
 
-Le jeu doit être **visible** (aucune fenêtre par-dessus) : la capture enregistre ce qui est affiché à l'écran.
+### Données écrites (à côté de l'exe, ou à la racine en développement)
 
-## Séance de collecte
-
-1. Jeu au premier plan, rien par-dessus (mettre Claude sur l'autre écran).
-2. Lancer `tools\recorder.py`.
-3. Jouer **2 ou 3 tours complets** normalement sur B1F (combats, coffres lâchés, coffres au sol, sortie, retour à la sélection).
-4. Sur un **coffre au sol uniquement** : ouvrir, choisir le perso, laisser le curseur faire 3–4 allers-retours **sans cliquer**, annuler avec « × ». Recommencer 4–5 fois, puis l'ouvrir normalement.
-5. Appuyer sur **F10**.
-
-Contenu d'une session :
-- `screens/` : images 1920×1080 à chaque changement d'écran et à chaque clic ;
-- `disarm/` : un `.npz` + un `.json` par mini-jeu (curseur, zones, clics, horodatage) et quelques images du panneau ;
-- `events.csv` : clics, écrans, débuts et fins de mini-jeu.
+`config.json` (réglages), `flammes.json`, `calibration.json` (mini-jeu appris), `revive.json` (résurrection apprise), `logs/` (journaux, récap, captures d'incidents).

@@ -7,8 +7,9 @@ Contenu du dossier livré :
     BotDaphne.exe        le programme (fenêtre du bot, sans console)
     _internal/           Python, Qt, OpenCV, images de reconnaissance, thème, polices
     LISEZ-MOI.txt        notice pour le premier lancement
-    calibration.json     ce que le bot a appris du mini-jeu (point de départ)
-    revive.json          ce qu'il a appris de la résurrection (point de départ)
+    _internal/depart/    ce que le bot a appris (mini-jeu, résurrection) : copié à
+                         côté de l'exe au 1er lancement s'il n'y a rien (une mise à
+                         jour n'écrase donc pas les apprentissages du PC)
 
 Pas livrés : config.json (réglages de ce PC : cases, healers, profil) et
 flammes.json (état du compte). Ils se créent sur le PC de destination.
@@ -27,7 +28,7 @@ NAME = "BotDaphne"
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
 OUT = DIST / NAME
-LEARNED = ("calibration.json", "revive.json")    # point de départ des apprentissages
+LEARNED = ("calibration.json", "revive.json")    # point de départ : _internal/depart/
 # Gros fichiers jamais utilisés : vidéo d'OpenCV (40 Mo), OpenGL logiciel de Qt
 # (20 Mo, secours sans carte graphique ; la fenêtre n'utilise pas OpenGL).
 TRIM = ("cv2/opencv_videoio_ffmpeg510_64.dll", "PySide6/opengl32sw.dll")
@@ -49,12 +50,14 @@ def version() -> str:
 
 def main() -> int:
     ver = version()
+    from make_icon import make_icon
+    icon = make_icon()
     (ROOT / "app" / "_version.py").write_text(
         f'"""Écrit par tools/build_exe.py."""\nVERSION = "{ver}"\n', encoding="utf-8")
     sep = ";"
     args = [
         sys.executable, "-m", "PyInstaller", str(ROOT / "run_gui.py"),
-        "--name", NAME, "--windowed", "--noconfirm", "--clean",
+        "--name", NAME, "--windowed", "--noconfirm", "--clean", "--icon", str(icon),
         "--distpath", str(DIST), "--workpath", str(BUILD), "--specpath", str(BUILD),
         "--add-data", f"{ROOT / 'assets' / 'templates'}{sep}assets/templates",
         "--add-data", f"{ROOT / 'app' / 'gui' / 'theme.qss'}{sep}app/gui",
@@ -68,9 +71,11 @@ def main() -> int:
 
     for rel in TRIM:
         (OUT / "_internal" / rel).unlink(missing_ok=True)
+    seed = OUT / "_internal" / "depart"
+    seed.mkdir(parents=True, exist_ok=True)
     for name in LEARNED:
         if (ROOT / name).exists():
-            shutil.copy2(ROOT / name, OUT / name)
+            shutil.copy2(ROOT / name, seed / name)
     shutil.copy2(ROOT / "tools" / "LISEZ-MOI.txt", OUT / "LISEZ-MOI.txt")
 
     stamp = time.strftime("%Y%m%d")

@@ -17,13 +17,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.paths import FROZEN, LOGS  # noqa: E402
+from app.paths import FROZEN, LOGS, seed_learned  # noqa: E402
 
 if FROZEN:
     # Exe sans console : stdout / stderr n'existent pas. On les écrit dans
     # logs/console.txt pour garder les messages de Qt et de Python.
     LOGS.mkdir(parents=True, exist_ok=True)
     sys.stdout = sys.stderr = open(LOGS / "console.txt", "a", encoding="utf-8", buffering=1)
+    seed_learned()
 
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 

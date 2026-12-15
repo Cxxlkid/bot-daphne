@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu,
@@ -53,21 +53,35 @@ def load_theme(name: str | None = None) -> str:
     return themes.stylesheet()
 
 
-def app_icon() -> QIcon:
-    """Petite flamme ambre sur fond ardoise (pas de fichier image à livrer)."""
-    pm = QPixmap(64, 64)
+def app_icon_pixmap(size: int = 64) -> QPixmap:
+    """Flamme ambre sur fond ardoise, à toute taille : fenêtre, barre des
+    tâches et icône de BotDaphne.exe (tools/build_exe.py)."""
+    pal = themes.palette()
+    pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor(themes.palette()["panel"]))
+    p.scale(size / 24, size / 24)
     p.setPen(Qt.NoPen)
-    p.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    p.setBrush(QColor(themes.palette()["accent"]))
-    p.drawEllipse(18, 22, 28, 32)
-    p.setBrush(QColor(themes.palette()["value"]))
-    p.drawEllipse(26, 34, 12, 16)
+    p.setBrush(QColor(pal["panel"]))
+    p.drawRoundedRect(QRectF(0.5, 0.5, 23, 23), 5, 5)
+    outer, core = icons.flame_paths()
+    p.translate(12, 12)
+    p.scale(1.12, 1.12)
+    p.translate(-12, -12.4)
+    p.setBrush(QColor(pal["accent"]))
+    p.drawPath(outer)
+    p.setBrush(QColor(pal["value"]))
+    p.drawPath(core)
     p.end()
-    return QIcon(pm)
+    return pm
+
+
+def app_icon() -> QIcon:
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 128):
+        icon.addPixmap(app_icon_pixmap(size))
+    return icon
 
 
 # Icône de chaque compteur et de chaque onglet (app/gui/icons.py).
