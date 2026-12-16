@@ -11,6 +11,7 @@ ceux de app/core/window.py.
 from __future__ import annotations
 
 import ctypes
+import os
 from ctypes import wintypes
 from dataclasses import dataclass
 
@@ -40,8 +41,11 @@ def plan(gui: R, game: R, screens: list[R], min_overlap: float = 0.0) -> Plan:
     area = max(1, (gui[2] - gui[0]) * (gui[3] - gui[1]))
     if overlap(gui, game) <= min_overlap * area:
         return Plan("ok")
+    # BOTDAPHNE_UN_ECRAN=1 : faire comme s'il n'y avait qu'un écran (essai du
+    # cas « PC portable » sur un PC à deux écrans).
+    alone = os.environ.get("BOTDAPHNE_UN_ECRAN") == "1"
     free = [(overlap(s, game), -(s[2] - s[0]) * (s[3] - s[1]), i)
-            for i, s in enumerate(screens) if overlap(s, game) == 0]
+            for i, s in enumerate(screens) if overlap(s, game) == 0 and not alone]
     if not free:
         return Plan("minimize")
     return Plan("move", min(free)[2])

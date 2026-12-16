@@ -75,17 +75,18 @@ def _default_classify(frame) -> str:
     return str(classify(frame))
 
 
-def run_checks(title: str, gui_hwnd: int | None, *,
+def run_checks(title: str, gui_rect: tuple[int, int, int, int] | None, *,
                find_game: Callable | None = None, monitors: Callable | None = None,
-               window_rect: Callable | None = None, visible: Callable | None = None,
+               visible: Callable | None = None,
                dpi: Callable[[int], float] = _dpi_scale, grab: Callable = _default_grab,
                classify: Callable = _default_classify) -> list[Check]:
-    """Étape 1. Ne clique pas, ne touche pas au clavier."""
+    """Étape 1. Ne clique pas, ne touche pas au clavier. `gui_rect` : la
+    fenêtre du bot telle qu'elle était avant d'être réduite pour le contrôle
+    (un seul écran), None pour ne pas contrôler sa place."""
     from app.core import window as win_mod
     from app.gui import placement
     find_game = find_game or win_mod.get_game_window
     monitors = monitors or placement.monitors
-    window_rect = window_rect or placement.window_rect
     visible = visible or win_mod.visible_fraction
 
     out: list[Check] = []
@@ -126,9 +127,9 @@ def run_checks(title: str, gui_hwnd: int | None, *,
                          f"Only {frac:.0%} of the game is visible: a window covers it. "
                          "Nothing may sit on top of the game."))
 
-    if gui_hwnd is not None:
+    if gui_rect is not None:
         c = game.client
-        p = placement.plan(window_rect(gui_hwnd), (c.left, c.top, c.right, c.bottom), monitors())
+        p = placement.plan(gui_rect, (c.left, c.top, c.right, c.bottom), monitors())
         if p.action == "ok":
             out.append(Check("placement", OK, "Fenêtre du bot à côté du jeu, sans le recouvrir.",
                              "Bot window beside the game, not covering it."))
@@ -138,10 +139,11 @@ def run_checks(title: str, gui_hwnd: int | None, *,
                              "The bot window covers the game: put it on the other screen.",
                              action="move"))
         else:
-            out.append(Check("placement", WARN, "Un seul écran : la fenêtre du bot se réduira "
-                             "pendant que le bot tourne (elle revient à chaque pause).",
-                             "Single screen: the bot window will minimize while the bot runs "
-                             "(it comes back at each pause)."))
+            # Un seul écran (PC portable) : fonctionnement normal, pas un souci.
+            out.append(Check("placement", OK, "Un seul écran : la fenêtre du bot se réduit "
+                             "pendant que le bot tourne et revient à chaque pause ou arrêt.",
+                             "Single screen: the bot window minimizes while the bot runs "
+                             "and comes back at each pause or stop.", action="alone"))
 
     try:
         frame = grab(title)

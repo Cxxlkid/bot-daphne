@@ -7,6 +7,7 @@ restent actifs pendant que le bot tourne, même quand le jeu a le focus.
 """
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -15,7 +16,7 @@ from typing import Callable
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSizePolicy, QSystemTrayIcon,
                                QTabWidget, QVBoxLayout, QWidget)
@@ -153,8 +154,10 @@ class MainWindow(QMainWindow):
                  save_config: Callable[[Config], None] = config_mod.save,
                  find_game=get_game_window, feed: EventFeed | None = None,
                  manage_placement: bool = True, tray: bool = True,
-                 flames_path: Path | None = FLAMES_PATH, first_run: bool = False):
+                 flames_path: Path | None = FLAMES_PATH, first_run: bool = False,
+                 prefs_path: Path = DATA / "interface.json"):
         super().__init__()
+        self.prefs_path = prefs_path
         self.flames_path = flames_path
         self.log_dir = log_dir
         self.observe = observe
@@ -210,8 +213,10 @@ class MainWindow(QMainWindow):
         if old is not None:
             old.stop()                   # changement de langue : on repart à zéro
         self.install = InstallTab(lambda: self.settings.saved_cfg.game_window_title, self.running,
-                                  gui_hwnd=lambda: int(self.winId()),
-                                  move_window=self._move_beside_game)
+                                  gui_rect=lambda: placement.window_rect(int(self.winId())),
+                                  move_window=self._move_beside_game,
+                                  hide_for_capture=self._hide_for_capture,
+                                  show_again=self._restore)
         tabs.addTab(self.install, tr("tab_install"))
         tabs.setIconSize(QSize(18, 18))
         for i, name in enumerate(TAB_ICONS):
@@ -494,8 +499,52 @@ class MainWindow(QMainWindow):
             else:
                 self.minimize_while_running = True
         if self.minimize_while_running:
+            if p.action == "minimize":
+                self._single_screen_notice()
             self._add_event(Event(0, time.time(), tr("overlap_minimize"), "info"))
             self.showMinimized()
+
+    def _single_screen_notice(self) -> None:
+        """Un seul écran (PC portable) : expliquer une fois que la fenêtre va
+        se réduire et comment la retrouver. « Ne plus afficher » est retenu
+        dans interface.json, à côté des réglages."""
+        prefs = self._prefs()
+        if prefs.get("single_screen_notice_off"):
+            return
+        if self._show_notice(tr("single_title"), tr("single_text"), tr("single_never")):
+            prefs["single_screen_notice_off"] = True
+            try:
+                self.prefs_path.write_text(json.dumps(prefs, indent=1), encoding="utf-8")
+            except OSError:
+                pass
+
+    def _show_notice(self, title: str, text: str, never: str) -> bool:
+        """Message avec une case « Ne plus afficher » ; True si cochée."""
+        box = QMessageBox(QMessageBox.Information, title, text, QMessageBox.Ok, self)
+        check = QCheckBox(never)
+        box.setCheckBox(check)
+        box.exec()
+        return check.isChecked()
+
+    def _prefs(self) -> dict:
+        try:
+            return json.loads(self.prefs_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _hide_for_capture(self) -> bool:
+        """Installation sur un seul écran : la fenêtre recouvre le jeu et
+        fausserait la capture. Elle se réduit (True), l'onglet la rappelle."""
+        game = self.find_game(self.settings.saved_cfg.game_window_title)
+        if game is None:
+            return False
+        c = game.client
+        p = placement.plan(placement.window_rect(int(self.winId())),
+                           (c.left, c.top, c.right, c.bottom), placement.monitors())
+        if p.action != "minimize":
+            return False
+        self.showMinimized()
+        return True
 
     def _move_beside_game(self) -> None:
         """Bouton de l'installation : fenêtre du bot sur l'écran sans le jeu."""

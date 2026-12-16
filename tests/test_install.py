@@ -50,8 +50,8 @@ SCREENS = [(0, 0, 1920, 1040), (1920, 0, 3840, 1040)]
 def checks(g=None, gui=(1920, 0, 2800, 700), screens=SCREENS, visible=1.0, frame="img",
            missing=False):
     return inst.run_checks(
-        "jeu", 42, find_game=lambda t: None if missing else (g or game()),
-        monitors=lambda: screens, window_rect=lambda h: gui, visible=lambda g: visible,
+        "jeu", gui, find_game=lambda t: None if missing else (g or game()),
+        monitors=lambda: screens, visible=lambda g: visible,
         dpi=lambda h: 1.25, grab=lambda t: frame, classify=lambda f: "exploration")
 
 
@@ -88,8 +88,10 @@ class TestControles(unittest.TestCase):
     def test_fenetre_du_bot_sur_le_jeu(self):
         c = by_key(checks(gui=(100, 100, 900, 800)))["placement"]
         self.assertEqual((c.status, c.action), (inst.WARN, "move"))
+        # Un seul écran (PC portable du frère) : fonctionnement normal, pas un ⚠.
         c = by_key(checks(gui=(100, 100, 900, 800), screens=SCREENS[:1]))["placement"]
-        self.assertEqual((c.status, c.action), (inst.WARN, ""))      # un seul écran : réduite
+        self.assertEqual((c.status, c.action), (inst.OK, "alone"))
+        self.assertIn("Un seul écran", c.fr)
 
     def test_capture_ratee(self):
         self.assertEqual(by_key(checks(frame=None))["capture"].status, inst.ERROR)
@@ -97,7 +99,7 @@ class TestControles(unittest.TestCase):
         def boom(t):
             raise RuntimeError("dxcam")
         cs = inst.run_checks("jeu", None, find_game=lambda t: game(), monitors=lambda: SCREENS,
-                             window_rect=lambda h: (0, 0, 1, 1), visible=lambda g: 1.0,
+                             visible=lambda g: 1.0,
                              dpi=lambda h: 1.0, grab=boom, classify=str)
         self.assertIn("dxcam", by_key(cs)["capture"].fr)
         self.assertNotIn("placement", by_key(cs))
@@ -123,6 +125,11 @@ class TestBilan(unittest.TestCase):
         text = " ".join(fr for _, fr, _ in s.lines)
         self.assertIn("Combat", text)
         self.assertIn("2 écran(s) non reconnu(s)", text)
+
+    def test_un_seul_ecran_pret(self):
+        s = inst.summary(checks(gui=(100, 100, 900, 800), screens=SCREENS[:1]), ALL, 0)
+        self.assertTrue(s.ready)
+        self.assertEqual([st for st, *_ in s.lines], [inst.OK])
 
     def test_avertissement_ne_bloque_pas(self):
         s = inst.summary(checks(gui=(100, 100, 900, 800)), ALL, 1)
@@ -187,10 +194,19 @@ class TestOnglet(unittest.TestCase):
                        capture=lambda title: cap, classify=lambda f: f,
                        visible=lambda c: 1.0, save=lambda p, f: None, clock=clock, pause_s=0)
 
-    def tab(self, frames):
+    def tab(self, frames, alone=False):
+        self.calls = []
+
+        def hide():
+            self.calls.append("réduite")
+            return alone
+
         tab = InstallTab(lambda: "jeu", lambda: self.busy[0],
+                         gui_rect=lambda: (1, 2, 3, 4),
+                         hide_for_capture=hide, show_again=lambda: self.calls.append("revenue"),
                          make_watcher=lambda title: self.watcher(frames),
-                         checks=lambda title, hwnd: checks(),
+                         checks=lambda title, rect: (self.calls.append(("contrôle", rect)),
+                                                     checks())[1],
                          data=Path(self.tmp.name), dest=lambda: Path(self.tmp.name) / "bureau",
                          open_path=self.opened.append)
         self.addCleanup(tab.deleteLater)
@@ -212,6 +228,30 @@ class TestOnglet(unittest.TestCase):
         tab.make_bundle()
         self.assertTrue(tab.bundle.exists())
         self.assertEqual(self.opened, [tab.bundle.parent])
+
+    def test_un_seul_ecran(self):
+        # Contrôle : fenêtre réduite, contrôle un instant après (avec sa place
+        # d'avant), puis elle revient. Étape 2 : réduite, revient à la fin.
+        keys = [k for k, *_ in inst.REQUIRED]
+        tab = self.tab(keys + ["exploration"] * 500, alone=True)
+        tab.do_checks()
+        self.assertEqual(self.calls, ["réduite"])
+        self.assertTrue(tab.checking)
+        tab.do_checks()                                     # double clic : ignoré
+        self.assertTrue(wait_until(lambda: not tab.checking))
+        self.assertEqual(self.calls, ["réduite", ("contrôle", (1, 2, 3, 4)), "revenue"])
+        self.calls.clear()
+        tab.toggle_watch()
+        self.assertEqual(self.calls, ["réduite"])
+        self.assertTrue(wait_until(lambda: (tab.poll(), not tab.watching())[1]))
+        tab.poll()
+        self.assertEqual(self.calls, ["réduite", "revenue"])
+
+    def test_deux_ecrans_rien_ne_bouge(self):
+        tab = self.tab(["exploration"] * 3)
+        tab.do_checks()
+        self.assertEqual(self.calls, ["réduite", ("contrôle", (1, 2, 3, 4))])   # rien à rappeler
+        self.assertFalse(tab.checking)
 
     def test_bot_en_marche(self):
         tab = self.tab(["exploration"] * 10)
@@ -239,6 +279,25 @@ class TestFenetre(unittest.TestCase):
         self.assertIs(w.tabs.currentWidget(), w.install)
         w = self.window()
         self.assertIsNot(w.tabs.currentWidget(), w.install)
+
+    def test_message_un_seul_ecran_une_fois(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.window(prefs_path=Path(d) / "interface.json")
+            shown, never = [], [False]
+
+            def show(title, text, box):
+                shown.append(text)
+                return never[0]
+            w._show_notice = show
+            w._single_screen_notice()
+            w._single_screen_notice()                       # pas coché : encore affiché
+            self.assertEqual(len(shown), 2)
+            self.assertIn("barre des tâches", shown[0])
+            never[0] = True                                 # « Ne plus afficher »
+            w._single_screen_notice()
+            w._single_screen_notice()
+            self.assertEqual(len(shown), 3)
+            self.assertTrue(w._prefs()["single_screen_notice_off"])
 
     def test_demarrer_le_bot_arrete_l_etape_2(self):
         w = self.window()

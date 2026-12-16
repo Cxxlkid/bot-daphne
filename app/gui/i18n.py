@@ -54,10 +54,14 @@ TEXTS: dict[str, dict[str, str]] = {
     "inst_s2": {"fr": "2. Reconnaissance des écrans", "en": "2. Screen recognition"},
     "inst_s2_help": {"fr": "Clique sur « Commencer », puis joue normalement : un tour de farm avec un "
                            "combat et un coffre suffit. Chaque écran reconnu se coche. L'étape "
-                           "s'arrête seule quand tous les écrans obligatoires sont cochés.",
+                           "s'arrête seule quand tous les écrans obligatoires sont cochés. Avec un "
+                           "seul écran, cette fenêtre se réduit pendant l'étape et revient à la fin "
+                           "(ou clique sur son icône dans la barre des tâches, puis « Terminer »).",
                      "en": "Click “Start”, then play normally: one farming run with a battle and a "
                            "chest is enough. Each recognized screen gets ticked. The step stops by "
-                           "itself once every required screen is ticked."},
+                           "itself once every required screen is ticked. With a single screen, this "
+                           "window minimizes during the step and comes back at the end (or click its "
+                           "taskbar icon, then “Finish”)."},
     "inst_btn_watch": {"fr": "Commencer", "en": "Start"},
     "inst_btn_watch_stop": {"fr": "Terminer", "en": "Finish"},
     "inst_required": {"fr": "Obligatoires", "en": "Required"},
@@ -147,6 +151,16 @@ TEXTS: dict[str, dict[str, str]] = {
                            "La déplacer sur l'autre écran ?",
                      "en": "This window covers the game, which disturbs recognition.\n"
                            "Move it to the other screen?"},
+    "single_title": {"fr": "Un seul écran", "en": "Single screen"},
+    "single_text": {"fr": "Pas d'autre écran pour cette fenêtre : elle va se réduire pendant que le "
+                          "bot tourne, pour laisser le jeu visible.\n\nElle revient toute seule à "
+                          "chaque pause (F8) et à l'arrêt (F9). Pour la rouvrir avant, clique sur son "
+                          "icône dans la barre des tâches (le bot continue).",
+                    "en": "No other screen for this window: it will minimize while the bot runs, so "
+                          "the game stays visible.\n\nIt comes back by itself at each pause (F8) and "
+                          "on stop (F9). To open it earlier, click its icon in the taskbar (the bot "
+                          "keeps running)."},
+    "single_never": {"fr": "Ne plus afficher", "en": "Don't show again"},
     "overlap_minimize": {"fr": "Un seul écran : la fenêtre se réduit pendant que le bot tourne "
                                "et revient à chaque pause ou arrêt.",
                          "en": "Single screen: the window minimizes while the bot runs "

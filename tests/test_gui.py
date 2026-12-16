@@ -95,6 +95,11 @@ class TestPlacement(unittest.TestCase):
         self.assertEqual(placement.plan((100, 100, 1020, 780), self.GAME, [self.LEFT]).action,
                          "minimize")
 
+    def test_essai_un_seul_ecran(self):
+        with mock.patch.dict(os.environ, {"BOTDAPHNE_UN_ECRAN": "1"}):
+            p = placement.plan((100, 100, 1020, 780), self.GAME, [self.LEFT, self.RIGHT])
+        self.assertEqual(p.action, "minimize")
+
     def test_ecrans_reels_lisibles(self):
         screens = placement.monitors()
         self.assertGreaterEqual(len(screens), 1)

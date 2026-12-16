@@ -20,6 +20,7 @@ from app.gui.widgets import GoldSeparator
 from app.paths import DATA
 
 POLL_MS = 300
+HIDE_SETTLE_MS = 700        # fenêtre réduite : le temps que Windows l'enlève de l'écran
 ICON = {inst.OK: ("tick", "ok"), inst.WARN: ("warning", "warn"),
         inst.ERROR: ("cross", "error"), inst.INFO: ("monitor", "info")}
 
@@ -46,15 +47,22 @@ def _clear(layout) -> None:
 
 class InstallTab(QWidget):
     def __init__(self, title: Callable[[], str], bot_running: Callable[[], bool],
-                 gui_hwnd: Callable[[], int | None] = lambda: None,
+                 gui_rect: Callable[[], tuple | None] = lambda: None,
                  move_window: Callable[[], None] = lambda: None,
+                 hide_for_capture: Callable[[], bool] = lambda: False,
+                 show_again: Callable[[], None] = lambda: None,
                  make_watcher: Callable[[str], Watcher] = Watcher,
                  checks: Callable[[str, int | None], list] = inst.run_checks,
                  data: Path = DATA, dest: Callable[[], Path] = inst.desktop,
                  open_path: Callable[[Path], None] | None = None):
         super().__init__()
         self.title, self.bot_running = title, bot_running
-        self.gui_hwnd, self.move_window = gui_hwnd, move_window
+        self.gui_rect, self.move_window = gui_rect, move_window
+        # Un seul écran : la fenêtre du bot recouvre le jeu. Elle se réduit le
+        # temps du contrôle et pendant l'étape 2, puis revient d'elle-même.
+        self.hide_for_capture, self.show_again = hide_for_capture, show_again
+        self.hidden = False
+        self.checking = False                    # contrôle en attente (fenêtre réduite)
         self.make_watcher, self.run_checks = make_watcher, checks
         self.data, self.dest = data, dest
         self.open_path = open_path or (lambda p: os.startfile(p))  # noqa: S606
@@ -194,9 +202,23 @@ class InstallTab(QWidget):
 
     # ---------------------------------------------------------------- étape 1
     def do_checks(self) -> None:
-        if self.bot_running() or self.watching():
+        if self.bot_running() or self.watching() or self.checking:
             return
-        self.checks = self.run_checks(self.title(), self.gui_hwnd())
+        rect = self.gui_rect()                       # avant de réduire la fenêtre
+        if self.hide_for_capture():
+            self.checking = True
+            self.btn_checks.setEnabled(False)
+            QTimer.singleShot(HIDE_SETTLE_MS, lambda: self._checks(rect, again=True))
+        else:
+            self._checks(rect)
+
+    def _checks(self, rect, again: bool = False) -> None:
+        try:
+            self.checks = self.run_checks(self.title(), rect)
+        finally:
+            self.checking = False
+            if again:
+                self.show_again()
         lang = i18n.lang()
         self._lines(self.checks_box, [(c.status, c.text(lang)) for c in self.checks])
         self.btn_move.setVisible(any(c.action == "move" for c in self.checks))
@@ -217,6 +239,7 @@ class InstallTab(QWidget):
         if self.bot_running():
             return
         self.watch_warn.hide()
+        self.hidden = self.hide_for_capture()
         self.watcher = self.make_watcher(self.title())
         self.watcher.start()
         self.poll()
@@ -246,7 +269,7 @@ class InstallTab(QWidget):
     def poll(self) -> None:
         busy = self.bot_running()
         running = self.watching()
-        self.btn_checks.setEnabled(not busy and not running)
+        self.btn_checks.setEnabled(not busy and not running and not self.checking)
         self.btn_watch.setEnabled(running or not busy)
         self.btn_watch.setText(tr("inst_btn_watch_stop" if running else "inst_btn_watch"))
         self.btn_watch.setIcon(icons.qicon("stop" if running else "play", "primary_text"))
@@ -276,6 +299,9 @@ class InstallTab(QWidget):
             self.watch_line.setText(tr("check_busy"))
         else:
             self.watch_line.setText(tr("inst_watch_idle"))
+        if self.hidden and not running:
+            self.hidden = False                      # étape 2 finie : la fenêtre revient
+            self.show_again()
         for key, mark in self.marks.items():
             on = bool(self.seen.get(key))
             mark.setPixmap(icons.pixmap("tick" if on else "hourglass",

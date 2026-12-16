@@ -11,3 +11,4 @@ dist/
 revive.json
 config.json.bak
 app/_version.py
+interface.json

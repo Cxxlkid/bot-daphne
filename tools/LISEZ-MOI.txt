@@ -18,6 +18,12 @@ AVANT LA PREMIÈRE SÉANCE
 - Le jeu doit rester visible : rien par-dessus. L'idéal est le jeu sur un
   écran et la fenêtre du bot sur l'autre.
 
+PC PORTABLE / UN SEUL ÉCRAN
+- La fenêtre du bot se réduit pendant que le bot tourne (et pendant les
+  étapes 1 et 2 de l'Installation), pour laisser le jeu visible.
+- Elle revient toute seule à chaque pause (F8) et à l'arrêt (F9). Pour la
+  rouvrir avant : cliquer sur son icône (la flamme) dans la barre des tâches.
+
 PENDANT
 - F8 : pause / reprise.   F9 : arrêt.
 - Le bot prend la souris : ne pas jouer en même temps (F8 d'abord).
