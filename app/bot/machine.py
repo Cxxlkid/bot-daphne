@@ -39,6 +39,10 @@ ROUTE_RETRY_S = 1.5          # « route introuvable » : nouvel essai après…
 ROUTE_MAX_ERRORS = 3         # … et arrêt au 3e message (2 nouveaux essais)
 FAR_CHEST_CLICKS = 2         # étage aux coffres lointains : clics sans bouger = fini
 MAX_NAV_CLICKS = 5           # clics coffre / sortie sans mouvement avant la pause
+MOVING_MAX_S = 45.0          # « en mouvement » plus longtemps sans clic du bot : la minimap
+                             # change sans que le groupe bouge (PC du frère, 16/12 : écart ~20
+                             # pendant 5 min, groupe à l'arrêt, pause « bloqué »). On relance.
+MOVING_MAX_RELAUNCH = 3      # relances de ce genre au plus par écran
 MOVING_IDLE_S = 1.0          # immobile depuis moins que ça = le groupe bouge
 MAX_LOADING_S = 45.0
 MAX_REWARD_S = 30.0
@@ -47,6 +51,7 @@ MAX_UNKNOWN_AFTER_BATTLE_S = 60.0   # animation de mort (défaite) avant le menu
 DEFEAT_SAME_S = 30.0         # menu de défaite revu dans ce délai = même défaite (pas une 2e flamme)
 DEFEAT_SAME_FLAMES_S = 600.0 # idem avec le même nombre de flammes allumées (après une pause, par ex.)
 OPENER_REFUSED_S = 3.0       # « Who will open it? » encore là X s après le clic : ouvreur refusé
+DOUBT_EST_TOL = 5            # cœur douteux mais à ±X de l'estimation : pas d'alerte
 DOUBT_S = 0.5                # chiffre douteux pendant X s d'affilée : capture
 HEART_READ_TIMEOUT_S = 5.0   # cœurs illisibles plus longtemps : pause
 WAIT_LOG_S = 60.0            # attente (fortitude, flammes) : un point dans le journal par minute
@@ -162,6 +167,7 @@ class Memory:
     last_battle_seen: float = -1e9
     battle_clicks: dict[str, int] = field(default_factory=dict)   # Spd / Auto, par combat
     button_off_since: dict[str, float] = field(default_factory=dict)  # Spd / Auto vus éteints depuis
+    moving_forced: int = 0                # relances « minimap qui bouge sans arrêt » (écran)
     opener_clicked: int | None = None     # ouvreur cliqué sur l'écran « Who will open it? » en cours
     doubt_saved: bool = False             # capture d'un cœur douteux déjà faite pour ce coffre
     doubt_since: float | None = None      # chiffre douteux vu sans interruption depuis
@@ -349,6 +355,7 @@ class Bot:
         log.info("écran : %s", screen.value)
         self.m.screen = screen
         self.m.screen_since = now
+        self.m.moving_forced = 0
         self.m.clicks_on_screen = {}
         if screen not in (Screen.BATTLE, Screen.UNKNOWN, Screen.REVIVE):
             # Le combat est fini (exploration, coffre…) : le prochain sera un
@@ -439,9 +446,17 @@ class Bot:
             self.m.route_errors = 0
         # On compte l'immobilité depuis l'arrivée sur l'écran et depuis notre
         # dernier clic au plus tôt (le groupe met un instant à démarrer).
-        waited = min(idle, now - self.m.screen_since, self._since_click("déplacement", now))
+        since_click = min(now - self.m.screen_since, self._since_click("déplacement", now))
+        waited = min(idle, since_click)
         if waited < self.cfg.idle_detect_s:
-            return
+            if since_click < MOVING_MAX_S or self.m.moving_forced >= MOVING_MAX_RELAUNCH:
+                return                            # au-delà : le garde-fou « bloqué » (5 min) décide
+            self.m.moving_forced += 1
+            if self.m.moving_forced == 1:
+                log.warning("  la minimap bouge sans arrêt depuis %.0f s sans clic du bot : "
+                            "le groupe est sans doute à l'arrêt, je relance (capture enregistrée)",
+                            since_click)
+                self.incident("minimap bouge sans arret")
         if st.stoned and not self.stone_exit:
             self._start_cure(now, st, STONE)      # la pierre d'abord : elle tue
             return
@@ -606,13 +621,21 @@ class Bot:
         implausible = self._implausible(now, values)
         if implausible:
             values = {s: (None if s in implausible else v) for s, v in values.items()}
+        before = {sl: self.openers.estimate(sl, now) for sl in slots}   # avant ce coffre
         stable = self.openers.observe(now, values)
         # Doute jugé sur la lecture stable seulement : les premières images
         # (fenêtre en train de s'ouvrir) sont souvent mal lues (vu le 13/12).
         # Le doute doit DURER (DOUBT_S) : une image isolée sous le seuil (bordure
         # clignotante de la carte choisie) n'est pas un doute. Séance du 13/12 :
         # 88 alertes sur 87 coffres, toutes sur des lectures justes et sûres.
-        if any(readings[s].uncertain for s in slots):
+        # Lecture douteuse mais conforme à l'estimation (coffre précédent ± récupération) :
+        # pas un doute. PC du frère, 17/12 : 604 alertes en une nuit, toutes justes
+        # (100, puis 95 → 96 au coffre suivant…).
+        def expected(slot: int) -> bool:
+            est = before.get(slot)
+            v = values.get(slot)
+            return est is not None and v is not None and abs(v - est) <= DOUBT_EST_TOL
+        if any(readings[s].uncertain and not expected(s) for s in slots):
             if self.m.doubt_since is None:
                 self.m.doubt_since = now
         else:

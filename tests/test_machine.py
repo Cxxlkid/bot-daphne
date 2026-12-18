@@ -343,6 +343,15 @@ class TestOuvreurs(unittest.TestCase):
         self.assertNotIn("coeur douteux", s.incidents)
         self.assertIn("ouvreur 5", s.act.names())
 
+    def test_coeur_douteux_conforme_a_l_estimation(self):
+        # PC du frère, 17/12 : 604 alertes en une nuit sur des lectures justes.
+        s = Sim(hearts={5: 90, 6: 100})
+        self.chest(s)                            # 1er coffre : rien à comparer
+        s.incidents.clear()
+        s.uncertain = True
+        self.chest(s)
+        self.assertNotIn("coeur douteux", s.incidents)
+
     def test_coeur_douteux_image_isolee(self):
         # Séance longue du 13/12 : 88 alertes sur 87 coffres, une image isolée
         # sous le seuil (bordure clignotante de la carte choisie) suffisait.
@@ -708,3 +717,15 @@ class TestAutoQuiClignote(unittest.TestCase):
         s = Sim()
         s.run(Screen.BATTLE, 1.5, spd=True, auto=False)
         self.assertEqual(s.act.names().count("Auto"), 1)
+
+
+class TestMinimapQuiBougeSansArret(unittest.TestCase):
+    def test_relance_apres_45_s(self):
+        # PC du frère, 16/12 : minimap « en mouvement » 5 min, groupe à l'arrêt.
+        s = Sim()
+        s.run(Screen.EXPLORATION, 40, moving=True)
+        self.assertNotIn("icône coffre", s.act.names())
+        s.run(Screen.EXPLORATION, 10, moving=True)
+        self.assertIn("icône coffre", s.act.names())
+        self.assertIn("minimap bouge sans arret", s.incidents)
+        self.assertIsNone(s.bot.paused)

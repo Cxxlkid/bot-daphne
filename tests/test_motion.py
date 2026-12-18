@@ -107,10 +107,15 @@ class TestEnregistrements(unittest.TestCase):
 
 class TestGardeFou(unittest.TestCase):
     def test_bloque_en_exploration_pause(self):
+        # « Le groupe bouge » sans fin : 3 relances (une toutes les 45 s, minimap
+        # qui change sans que le groupe bouge), puis le garde-fou des 5 min.
+        from app.bot.machine import MOVING_MAX_RELAUNCH, MOVING_MAX_S
         s = Sim()
-        s.run(Screen.EXPLORATION, STALL_S - 5, moving=True)   # « le groupe bouge » sans fin
+        last = MOVING_MAX_RELAUNCH * MOVING_MAX_S
+        s.run(Screen.EXPLORATION, last + STALL_S - 10, moving=True)
         self.assertIsNone(s.bot.paused)
-        s.run(Screen.EXPLORATION, 10, moving=True)
+        self.assertEqual(s.act.names().count("icône coffre"), MOVING_MAX_RELAUNCH)
+        s.run(Screen.EXPLORATION, 20, moving=True)
         self.assertIn("bloqué", s.bot.paused)
         self.assertIn("exploration", s.bot.paused)
 
