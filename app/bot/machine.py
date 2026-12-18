@@ -28,6 +28,9 @@ DEBOUNCE_S = 0.3             # un écran doit être stable ce temps avant d'agir
 RETRY_S = 2.0                # délai minimal entre deux clics identiques
 MAX_SAME_CLICKS = 3          # clics sans effet sur un même écran avant la pause
 FLOOR_RETRY_S = 15.0         # sélection d'étage : nouvel essai si rien ne se passe
+BUTTON_OFF_CONFIRM_S = 0.6  # Spd / Auto : éteint vu en continu au moins X s avant de cliquer.
+                             # Le bouton allumé est animé : sur le PC du frère (17/12) il
+                             # passait parfois pour éteint, le bot l'éteignait en recliquant.
 BATTLE_BUTTON_RETRY_S = 2.0  # Spd / Auto : vérifier avant de recliquer. Pas de limite de
                              # clics : en embuscade, le jeu ignore Auto tant que l'ennemi agit
                              # (vu le 13/12) ; le garde-fou est la durée max du combat.
@@ -158,6 +161,7 @@ class Memory:
     battle_start: float = 0.0
     last_battle_seen: float = -1e9
     battle_clicks: dict[str, int] = field(default_factory=dict)   # Spd / Auto, par combat
+    button_off_since: dict[str, float] = field(default_factory=dict)  # Spd / Auto vus éteints depuis
     opener_clicked: int | None = None     # ouvreur cliqué sur l'écran « Who will open it? » en cours
     doubt_saved: bool = False             # capture d'un cœur douteux déjà faite pour ce coffre
     doubt_since: float | None = None      # chiffre douteux vu sans interruption depuis
@@ -506,20 +510,34 @@ class Bot:
             self.m.last_click.pop("Spd", None)
             self.m.last_click.pop("Auto", None)
             self.m.battle_clicks = {}     # un combat clignote parfois en « inconnu » : compteur par combat
+            self.m.button_off_since = {}
         self.m.last_battle_seen = now
         if now - self.m.battle_start > self.cfg.max_battle_duration_s:
             self.pause(f"combat de plus de {self.cfg.max_battle_duration_s:.0f} s", now)
             return
-        if st.spd_on is False:
+        for name, on in (("Spd", st.spd_on), ("Auto", st.auto_on)):
+            if on is False:
+                self.m.button_off_since.setdefault(name, now)
+            else:
+                self.m.button_off_since.pop(name, None)
+        if self._button_off("Spd", now):
             self._battle_click("Spd", L.BATTLE_SPD, now)
-        elif st.auto_on is False:
+        elif self._button_off("Auto", now):
             self._battle_click("Auto", L.BATTLE_AUTO, now)
+
+    def _button_off(self, name: str, now: float) -> bool:
+        since = self.m.button_off_since.get(name)
+        return since is not None and now - since >= BUTTON_OFF_CONFIRM_S
 
     def _battle_click(self, name: str, box: Box, now: float) -> None:
         if self._since_click(name, now) < BATTLE_BUTTON_RETRY_S:
             return
         n = self.m.battle_clicks.get(name, 0) + 1
         self.m.battle_clicks[name] = n
+        if n == 2 and name == "Auto" and self.m.battle_clicks.get("auto_saved") is None:
+            # Auto re-cliqué dans le même combat : capture pour comprendre (1 par combat).
+            self.m.battle_clicks["auto_saved"] = 1
+            self.incident("auto recliquee")
         if n == 4:
             log.info("  « %s » sans effet pour l'instant (embuscade ?) : nouvel essai toutes "
                      "les %.0f s jusqu'à la fin du combat", name, BATTLE_BUTTON_RETRY_S)
@@ -757,8 +775,16 @@ class Bot:
         clicks = sum(1 for a in attempts if a.get("result") in ("ok", "ko", "ko?"))
         log.info("Résurrection : %s (%d clic(s) chronométré(s))", outcome, clicks)
         self.stats.revive_fails += sum(1 for a in attempts if a.get("result") == "ko")
+        failed = any(a.get("result") == "ko" for a in attempts)
         if outcome == "reussi":
             self.stats.revives += 1
+        elif outcome == "ferme" and not failed:
+            # Interface fermée par le jeu sans raté vu (PV intacts) : 18/12, chez le
+            # frère, elle s'est fermée 2 s après le clic de départ et personne
+            # n'était mort. Le bot ne met plus en pause pour ça.
+            self.stats.revives += 1
+            log.warning("  résurrection : interface fermée sans raté, compagnon "
+                        "probablement ressuscité : le bot continue.")
         elif outcome == "perso_mort":
             self.stats.error("résurrection ratée : perso principal mort")
         elif outcome != "observation":

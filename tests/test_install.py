@@ -2,6 +2,7 @@
 bilan et zip d'envoi."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -169,6 +170,37 @@ class TestEnvoi(unittest.TestCase):
         logs = sorted(n for n in names if n.startswith("logs/bot_"))
         self.assertEqual(len(logs), inst.MAX_LOGS)          # les plus récents seulement
         self.assertNotIn("logs/bot_20261210_000000.log", logs)
+
+    def test_zip_incidents_et_mini_jeux(self):
+        with tempfile.TemporaryDirectory() as d:
+            data, dest = Path(d) / "data", Path(d) / "bureau"
+            inc, dis = data / "logs" / "incidents", data / "logs" / "disarm"
+            inc.mkdir(parents=True)
+            dis.mkdir()
+            t = time.time() - 1000
+            (inc / "0_compagnon_reste_mort.jpg").write_bytes(b"j")
+            os.utime(inc / "0_compagnon_reste_mort.jpg", (t, t))
+            for i in range(80):                         # une nuit de « cœur douteux »
+                p = inc / f"{i + 1:03d}_coeur_douteux.jpg"
+                p.write_bytes(b"j")
+                os.utime(p, (t + i + 1, t + i + 1))
+            for i, outcome in enumerate(["jauge_disparue"] + ["reussi"] * 20):
+                base = dis / f"{i:03d}_disarm"
+                Path(f"{base}.json").write_text(json.dumps({"outcome": outcome}), encoding="utf-8")
+                Path(f"{base}.npz").write_bytes(b"n")
+                for suffix in (".json", ".npz"):
+                    os.utime(f"{base}{suffix}", (t + i, t + i))
+            rv = data / "logs" / "revive" / "20261217_224914"
+            rv.mkdir(parents=True)
+            (rv / "000.050.jpg").write_bytes(b"j")
+            names = set(zipfile.ZipFile(inst.make_bundle(data, dest, "bilan")).namelist())
+        self.assertIn("logs/incidents/0_compagnon_reste_mort.jpg", names)
+        self.assertEqual(sum("coeur_douteux" in n for n in names), inst.MAX_DOUBT)
+        self.assertIn("logs/disarm/000_disarm.npz", names)            # le raté
+        self.assertIn("logs/disarm/020_disarm.npz", names)            # les plus récents
+        self.assertNotIn("logs/disarm/010_disarm.npz", names)
+        self.assertEqual(sum(n.endswith(".json") and "disarm" in n for n in names), 21)
+        self.assertIn("logs/revive/20261217_224914/000.050.jpg", names)
 
     def test_rapport(self):
         text = inst.report_text(checks(), ALL, 0)

@@ -149,15 +149,15 @@ class TestApprentissage(unittest.TestCase):
 
 
 class TestMachine(unittest.TestCase):
-    def sim(self, outcome: str | None, cfg: Config | None = None) -> Sim:
+    def sim(self, outcome: str | None, cfg: Config | None = None, ko: int | None = None) -> Sim:
         s = Sim(cfg)
         s.revives = 0
         if outcome is not None:
             def revive():
                 s.revives += 1
-                ko = 1 if outcome in ("rate", "perso_mort") else 0
+                n = ko if ko is not None else (1 if outcome in ("rate", "perso_mort") else 0)
                 return SimpleNamespace(outcome=outcome,
-                                       attempts=[{"result": "ko"}] * ko
+                                       attempts=[{"result": "ko"}] * n
                                        + ([{"result": "ok"}] if outcome == "reussi" else []))
             s.bot.revive = revive
         return s
@@ -184,8 +184,24 @@ class TestMachine(unittest.TestCase):
         self.assertIn("compagnon resté mort", s.bot.paused or "")
         self.assertEqual(s.stats.revives_missed, 1)
 
+    def test_interface_fermee_sans_rate_pas_de_pause(self):
+        # 18/12, PC du frère : fermée 2 s après le clic de départ, personne de mort.
+        s = self.sim("ferme")
+        s.run(Screen.BATTLE, 1, spd=True, auto=True)
+        s.run(Screen.REVIVE, 0.5)
+        s.run(Screen.BATTLE, 2, spd=True, auto=True)
+        s.run(Screen.EXPLORATION, 1)
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual((s.stats.revives, s.stats.revives_missed), (1, 0))
+
+    def test_interface_fermee_apres_rate_pause(self):
+        s = self.sim("ferme", ko=1)
+        s.run(Screen.REVIVE, 0.5)
+        s.run(Screen.EXPLORATION, 1)
+        self.assertIn("compagnon resté mort", s.bot.paused or "")
+
     def test_sans_pause_si_reglage(self):
-        s = self.sim("ferme", Config(revive_pause_if_dead=False))
+        s = self.sim("rate", Config(revive_pause_if_dead=False), ko=2)
         s.run(Screen.REVIVE, 0.5)
         s.run(Screen.EXPLORATION, 1)
         self.assertIsNone(s.bot.paused)

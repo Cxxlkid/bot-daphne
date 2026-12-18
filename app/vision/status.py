@@ -21,19 +21,43 @@ POISON_MIN_PX = 60           # pixels violets (échelle 1080p) : icône ~130–2
 POISON_HUE_MIN = 128
 
 
+# Terreur (« Fear », 16/12) : fantôme au contour violet, comme les bulles du
+# poison (75 px), mais avec un visage blanc au milieu : 11 px blancs dans le
+# cadre du violet, contre 0 pour les bulles. La terreur passe seule : rien à faire.
+TERROR_WHITE_PX = 5
+
+
+def _purple(roi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    m = (hsv[..., 0] >= POISON_HUE_MIN) & (hsv[..., 0] <= 165) & (hsv[..., 1] > 50) & (hsv[..., 2] > 80)
+    return hsv, m
+
+
 def purple_px(frame: np.ndarray, slot: int, boxes: dict | None = None) -> int:
     roi = roi_at_ref(frame, (boxes or L.STATUS_ICONS)[slot])
     if not roi.size:
         return 0
-    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    m = (hsv[..., 0] >= POISON_HUE_MIN) & (hsv[..., 0] <= 165) & (hsv[..., 1] > 50) & (hsv[..., 2] > 80)
-    return int(m.sum())
+    return int(_purple(roi)[1].sum())
+
+
+def is_terror(frame: np.ndarray, slot: int, boxes: dict | None = None) -> bool:
+    """Le violet de cette case est-il le fantôme de la terreur (visage blanc) ?"""
+    roi = roi_at_ref(frame, (boxes or L.STATUS_ICONS)[slot])
+    if not roi.size:
+        return False
+    hsv, m = _purple(roi)
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return False
+    sub = hsv[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return int(((sub[..., 1] < 70) & (sub[..., 2] > 170)).sum()) >= TERROR_WHITE_PX
 
 
 def poisoned_slots(frame: np.ndarray, boxes: dict | None = None) -> list[int]:
     """Cases (1 à 6) des persos empoisonnés. `boxes` : zones des icônes
     (par défaut la barre du bas ; L.SPELL_TARGET_ICONS pour la fenêtre d'un sort)."""
-    return [s for s in range(1, 7) if purple_px(frame, s, boxes) >= POISON_MIN_PX]
+    return [s for s in range(1, 7)
+            if purple_px(frame, s, boxes) >= POISON_MIN_PX and not is_terror(frame, s, boxes)]
 
 
 # Pétrification (« Full-Stone », 14/12) : icône de pierre grise à côté du cœur

@@ -690,3 +690,21 @@ class TestRouteIntrouvable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAutoQuiClignote(unittest.TestCase):
+    """PC du frère (17/12) : l'Auto allumé passait parfois pour éteint une
+    image, le bot recliquait et l'éteignait."""
+
+    def test_eteint_un_instant_pas_de_clic(self):
+        s = Sim()
+        s.run(Screen.BATTLE, 1, spd=True, auto=True)
+        for _ in range(5):
+            s.run(Screen.BATTLE, 0.2, spd=True, auto=False)
+            s.run(Screen.BATTLE, 0.5, spd=True, auto=True)
+        self.assertNotIn("Auto", s.act.names())
+
+    def test_vraiment_eteint_clic(self):
+        s = Sim()
+        s.run(Screen.BATTLE, 1.5, spd=True, auto=False)
+        self.assertEqual(s.act.names().count("Auto"), 1)

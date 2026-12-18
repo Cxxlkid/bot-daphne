@@ -80,6 +80,8 @@ def setup_logging(log_dir: Path, console: bool = True) -> Path:
     return path
 
 
+INCIDENT_MAX = 3            # captures par motif d'incident et par séance
+
 class GameActuator:
     """Clics et touches dans le jeu ; en observation, on ne fait que les noter."""
 
@@ -274,8 +276,15 @@ class BotRunner:
         incidents = log_dir / "incidents"
         last_frame = None
 
+        incident_counts: dict[str, int] = {}
+
         def save_incident(reason: str) -> None:
             if last_frame is None or not cfg.debug_save_screens:
+                return
+            # Au plus INCIDENT_MAX captures par motif et par séance : ~50 « cœur
+            # douteux » par nuit remplissaient le rapport de dépannage (18/12).
+            incident_counts[reason] = incident_counts.get(reason, 0) + 1
+            if incident_counts[reason] > INCIDENT_MAX:
                 return
             incidents.mkdir(parents=True, exist_ok=True)
             # Nom sans accents : OpenCV écrit mal les noms non ASCII sous Windows.

@@ -34,7 +34,11 @@ class TestCaptures(unittest.TestCase):
                  ("30_liste_sorts_latumofis", Screen.SPELL_LIST, ()),
                  ("02_exploration_hud", Screen.EXPLORATION, ()),
                  # Joan Darku, fortitude basse (41) : cadre bleu-violet, PAS du poison (15/12).
-                 ("42_fortitude_basse_cadre_violet", Screen.EXPLORATION, ())]
+                 ("42_fortitude_basse_cadre_violet", Screen.EXPLORATION, ()),
+                 # Terreur sur la case 5 (fantôme violet, visage blanc) : PAS du poison (16/12).
+                 ("46_terreur_case5", Screen.EXPLORATION, ()),
+                 # Vrai poison chez le frère (case 3, 17/12).
+                 ("47_poison_case3_frere", Screen.EXPLORATION, (3,))]
         for name, screen, poisoned in cases:
             path = next(REF.glob(f"{name}.*"))
             img = cv2.imread(str(path))

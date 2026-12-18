@@ -63,9 +63,13 @@ def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
 
     # Jauge = barre rouge + zones orange. Un coffre facile (bon voleur) a des
     # zones très larges : il ne reste alors que ~20 % de rouge (capture du
-    # 16/12, PC du frère). On compte donc rouge + orange. Hors mini-jeu, les
-    # images avec un peu d'orange ont 0 % de rouge, et les écrans tout rouges
-    # (mort d'un compagnon) n'ont pas de zone.
-    zone_ratio = float(orange_cols.mean())
-    active = len(zones) >= 1 and red_ratio > 0.10 and red_ratio + zone_ratio > 0.60
+    # 16/12, PC du frère). On compte donc rouge + zones. Une zone sous le
+    # curseur s'illumine (jaune vif, plus orange) : pour savoir si la jauge
+    # est là, on prend aussi ce jaune. Hors mini-jeu, les images avec un peu
+    # d'orange ont 0 % de rouge, et les écrans tout rouges (mort d'un
+    # compagnon) n'ont pas de zone.
+    lit = (hue >= 10) & (hue <= 40) & (sat > 60) & (val > 200)
+    zone_cols = (orange | lit).sum(axis=0) > 0.4 * h
+    zone_ratio = float(zone_cols.mean())
+    active = zone_ratio > 0.004 and red_ratio > 0.10 and red_ratio + zone_ratio > 0.60
     return GaugeReading(active, zones, cursor_x, red_ratio, w)

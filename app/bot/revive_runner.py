@@ -200,6 +200,11 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         while outcome is None:
             if hp is None or hp < cfg.revive_min_hp:
                 outcome = "pv_trop_bas"
+                log.warning("Résurrection pas tentée : PV du perso principal %s, minimum "
+                            "réglé %.0f %% (un raté coûte ≈ 180 PV). Le bot attend que "
+                            "l'interface se ferme seule (jusqu'à ~2 min) ; réglage : "
+                            "Réglages → « PV minimum du perso principal ».",
+                            "illisibles" if hp is None else f"{hp:.0%}", cfg.revive_min_hp * 100)
                 wait_closed(f"PV {'illisibles' if hp is None else f'{hp:.0%}'} "
                             f"(minimum {cfg.revive_min_hp:.0%})")
                 break

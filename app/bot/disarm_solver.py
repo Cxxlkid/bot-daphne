@@ -46,6 +46,10 @@ BRAKE_TABLE = [
 ]
 # Marge pour l'erreur sur le freinage lui-même (px de barre 763 → fraction).
 BRAKE_ERROR = 0.0026    # ~2 px
+# Jauge absente depuis X s = vraiment partie. Une seule image mal lue suffisait
+# à abandonner : avec de grandes zones (coffre facile, PC du frère le 17/12),
+# 117 mini-jeux sur 125 finissaient en « jauge disparue » au bout d'1 s.
+GONE_CONFIRM_S = 0.5
 
 
 def brake_distance(step_frac: float) -> float:
@@ -169,6 +173,7 @@ class DisarmSolver:
         self._frozen_since = 0.0
         self._track_start = 0.0
         self._fit_x = 0.0
+        self._inactive_since: float | None = None
 
     # ----------------------------------------------------------------- état
     def _reset_tracking(self) -> None:
@@ -184,11 +189,16 @@ class DisarmSolver:
         if self.phase == Phase.DONE:
             return None
         if not active:
+            if self._inactive_since is None:
+                self._inactive_since = t
+            if t - self._inactive_since < GONE_CONFIRM_S:
+                return None
             if self.phase in (Phase.FROZEN, Phase.CLICKED):
                 self._event("success" if self.phase == Phase.FROZEN else "gone", t)
             self.phase = Phase.DONE
             return None
 
+        self._inactive_since = None
         new_frame = cursor_x is not None and (
             self._last_x is None or abs(cursor_x - self._last_x) > 0.5)
         if new_frame:
@@ -290,6 +300,11 @@ class DisarmSolver:
             return None
         for z in self.tracker.stable:
             dist = target - z.center
+            # Grande zone (coffre facile) : arrêt prévu largement dedans, même
+            # avec une image d'erreur en plus → on clique sans attendre le
+            # passage au centre (jusqu'à 80 s d'attente sur le PC du frère).
+            if abs(dist) + spread + step <= z.half:
+                return ClickPlan(t, x, d, step, target, z, spread)
             # Ce passage est-il le plus proche du centre ?
             if abs(dist) > step / 2 + 0.01:
                 continue

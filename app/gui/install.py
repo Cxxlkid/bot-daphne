@@ -9,6 +9,7 @@ sans Qt. L'onglet est dans install_tab.py.
 """
 from __future__ import annotations
 
+import json
 import ctypes
 import time
 import zipfile
@@ -219,6 +220,9 @@ def desktop() -> Path:
 
 MAX_LOGS = 5
 MAX_INCIDENTS = 60
+MAX_DOUBT = 10              # captures « cœur douteux » gardées (le reste : vrais incidents)
+MAX_DISARM_JSON = 150       # mini-jeux : résumés (petits)
+MAX_DISARM_NPZ = 10         # mini-jeux : enregistrements complets (~1 Mo), ratés d'abord
 
 
 def make_bundle(data: Path, dest_dir: Path, report: str, watch_dir: Path | None = None) -> Path:
@@ -242,8 +246,37 @@ def make_bundle(data: Path, dest_dir: Path, report: str, watch_dir: Path | None 
         for p in (newest(logs, "bot_*.log", MAX_LOGS) + newest(logs, "erreur_*.txt", 10)
                   + newest(logs, "recap.txt", 1) + newest(logs, "console.txt", 1)):
             z.write(p, f"logs/{p.name}")
-        for p in newest(logs / "incidents", "*.jpg", MAX_INCIDENTS):
+        # Incidents : les vrais d'abord ; les « cœur douteux » (des dizaines par
+        # nuit) ont caché la capture du faux mort du 17/12.
+        shots = newest(logs / "incidents", "*.jpg", 10_000)
+        doubt = [p for p in shots if "coeur_douteux" in p.name]
+        real = [p for p in shots if "coeur_douteux" not in p.name]
+        for p in real[-(MAX_INCIDENTS - MAX_DOUBT):] + doubt[-MAX_DOUBT:]:
             z.write(p, f"logs/incidents/{p.name}")
+        # Mini-jeux : résumés récents + enregistrements complets des ratés.
+        summaries = newest(logs / "disarm", "*.json", MAX_DISARM_JSON)
+        for p in summaries:
+            z.write(p, f"logs/disarm/{p.name}")
+
+        def failed(p: Path) -> bool:
+            try:
+                return json.loads(p.read_text(encoding="utf-8")).get("outcome") != "reussi"
+            except (OSError, ValueError):
+                return False
+        picked = [p for p in summaries if failed(p)][-MAX_DISARM_NPZ:]
+        picked += [p for p in summaries[-3:] if p not in picked]
+        for p in picked:
+            npz = p.with_suffix(".npz")
+            if npz.exists():
+                z.write(npz, f"logs/disarm/{npz.name}")
+        # Résurrection : la dernière passée (images du gros plan).
+        revive = logs / "revive"
+        if revive.exists():
+            runs = sorted((d for d in revive.iterdir() if d.is_dir()), key=lambda d: d.name)
+            for d in runs[-1:]:
+                for p in d.iterdir():
+                    if p.is_file():
+                        z.write(p, f"logs/revive/{d.name}/{p.name}")
         if watch_dir is not None:
             for p in newest(watch_dir, "*.jpg", MAX_INCIDENTS):
                 z.write(p, f"inconnus/{p.name}")
