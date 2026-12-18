@@ -249,6 +249,18 @@ TEXTS: dict[str, dict[str, str]] = {
     "theme_graphite": {"fr": "Graphite : moderne et neutre", "en": "Graphite: modern and neutral"},
     "lang_fr": {"fr": "Français", "en": "Français"},
     "lang_en": {"fr": "English", "en": "English"},
+    "f_check_updates": {"fr": "Mises à jour", "en": "Updates"},
+    "h_check_updates": {"fr": "Au démarrage, regarder sur GitHub si une nouvelle version existe "
+                              "(rien n'est téléchargé tout seul).",
+                        "en": "At startup, check GitHub for a new version (nothing is downloaded "
+                              "automatically)."},
+    "update_title": {"fr": "Nouvelle version disponible : {v}", "en": "New version available: {v}"},
+    "update_text": {"fr": "Tu as la {c}. Télécharge le zip, ferme le bot et décompresse-le "
+                          "par-dessus ce dossier : réglages et apprentissages sont gardés.",
+                    "en": "You have {c}. Download the zip, close the bot and extract it over "
+                          "this folder: settings and learned data are kept."},
+    "update_get": {"fr": "Télécharger", "en": "Download"},
+    "update_later": {"fr": "Plus tard", "en": "Later"},
     "f_notify_involuntary_pause": {"fr": "Notification de pause", "en": "Pause notification"},
     "h_notify_involuntary_pause": {"fr": "Notification Windows quand le bot se met en pause tout seul (jamais pour F8 / F9).",
                                    "en": "Windows notification when the bot pauses by itself (never for F8 / F9)."},

@@ -302,6 +302,7 @@ class SettingsTab(QWidget):
         self._add(s, self._combo("language", [("fr", "lang_fr"), ("en", "lang_en")]))
         self._add(s, self._combo("theme", [(n, f"theme_{n}") for n in config_mod.THEMES]))
         self._add(s, self._check("notify_involuntary_pause"))
+        self._add(s, self._check("check_updates"))
 
     def _section_advanced(self) -> None:
         s = self._section("sec_advanced", collapsible=True, collapsed=True)

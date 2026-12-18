@@ -504,3 +504,48 @@ class Sparkline(QWidget):
     def leaveEvent(self, _):  # noqa: N802
         self.hover_x = None
         self.update()
+
+
+class UpdateBanner(QFrame):
+    """Bandeau « nouvelle version » en haut du tableau de bord : version,
+    marche à suivre, bouton Télécharger (ouvre la page GitHub dans le
+    navigateur) et Plus tard (masque jusqu'au prochain démarrage)."""
+
+    download = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("update")
+        self.url = ""
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 10, 14, 10)
+        row.setSpacing(14)
+        icon = QLabel()
+        icon.setPixmap(icons.pixmap("flame", "accent", 28))
+        icon.setAlignment(Qt.AlignTop)
+        icon.setStyleSheet("background: transparent;")
+        row.addWidget(icon)
+        text = QVBoxLayout()
+        text.setSpacing(3)
+        self.title = QLabel()
+        self.title.setObjectName("updateTitle")
+        self.text = QLabel()
+        self.text.setObjectName("updateText")
+        self.text.setWordWrap(True)
+        text.addWidget(self.title)
+        text.addWidget(self.text)
+        row.addLayout(text, 1)
+        self.get = QPushButton(tr("update_get"))
+        self.get.setObjectName("primary")
+        self.get.clicked.connect(lambda: self.download.emit(self.url))
+        later = QPushButton(tr("update_later"))
+        later.clicked.connect(self.hide)
+        row.addWidget(self.get, 0, Qt.AlignVCenter)
+        row.addWidget(later, 0, Qt.AlignVCenter)
+        self.hide()
+
+    def show_version(self, tag: str, url: str, current: str) -> None:
+        self.url = url
+        self.title.setText(tr("update_title", v=tag))
+        self.text.setText(tr("update_text", c=current))
+        self.show()

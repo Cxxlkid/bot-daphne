@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSizePolicy, QSystemTrayIcon,
@@ -28,7 +28,9 @@ from app.bot.profiles import PROFILES
 from app.bot.runner import BotRunner, Snapshot, setup_logging
 from app.core.window import get_game_window
 from app.gui import icons, placement, themes
-from app.gui.dashboard_widgets import AlertBanner, FlameRow, PartyGrid, Sparkline, chest_rates
+from app.gui.dashboard_widgets import (AlertBanner, FlameRow, PartyGrid, Sparkline, UpdateBanner,
+                                      chest_rates)
+from app.gui import update_check
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
@@ -148,6 +150,7 @@ def should_notify(prev: Snapshot | None, snap: Snapshot) -> str | None:
 
 
 class MainWindow(QMainWindow):
+    update_found = Signal(str, str)      # (étiquette, page) : depuis le fil de vérification
     def __init__(self, log_dir: Path = LOGS, observe: bool = False,
                  runner_factory: RunnerFactory | None = None,
                  load_config: Callable[[], Config] = config_mod.load,
@@ -155,6 +158,7 @@ class MainWindow(QMainWindow):
                  find_game=get_game_window, feed: EventFeed | None = None,
                  manage_placement: bool = True, tray: bool = True,
                  flames_path: Path | None = FLAMES_PATH, first_run: bool = False,
+                 check_updates: bool = False,
                  prefs_path: Path = DATA / "interface.json"):
         super().__init__()
         self.prefs_path = prefs_path
@@ -183,10 +187,15 @@ class MainWindow(QMainWindow):
         # Rythme de la session : (heure, coffres cumulés, cœur estimé par case).
         self.history: list[tuple[float, int, dict[int, int]]] = []
 
+        self.new_version: tuple[str, str] | None = None
+        self.update_found.connect(self._show_update)
+
         self.setWindowTitle(self._title())
         self.setWindowIcon(app_icon())
         self.resize(920, 760)
         self._build()
+        if check_updates and self.settings.saved_cfg.check_updates:
+            update_check.check_async(VERSION, self.update_found.emit)
         if first_run:                    # 1er lancement (pas de config.json) : installation
             self.tabs.setCurrentWidget(self.install)
         self.tray = self._build_tray() if tray and QSystemTrayIcon.isSystemTrayAvailable() else None
@@ -224,6 +233,10 @@ class MainWindow(QMainWindow):
         outer.addWidget(tabs)
         self.setCentralWidget(root)
         self.vignette = Vignette(root)
+
+    def _show_update(self, tag: str, url: str) -> None:
+        self.new_version = (tag, url)
+        self.update_banner.show_version(tag, url, current=update_check.current_tag(VERSION))
 
     def _build_dashboard(self) -> QWidget:
         page = QWidget()
@@ -263,6 +276,11 @@ class MainWindow(QMainWindow):
         self.alert.hide_requested.connect(self._hide_alert)
         self.alert.open_capture.connect(lambda path: os.startfile(path))  # noqa: S606
         lay.addWidget(self.alert)
+        self.update_banner = UpdateBanner()
+        self.update_banner.download.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
+        if self.new_version is not None:          # interface reconstruite (langue)
+            self.update_banner.show_version(*self.new_version, current=update_check.current_tag(VERSION))
+        lay.addWidget(self.update_banner)
 
         status = QHBoxLayout()
         left = QVBoxLayout()

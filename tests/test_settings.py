@@ -40,7 +40,8 @@ CUSTOM = Config(
     hotkeys={"start_pause": "F6", "stop": "F7"}, debug_save_screens=False,
     disarm_training=False, disarm_bet_after_s=3.5, disarm_retry_bet_after_s=6.0,
     revive="observe", revive_min_hp=0.65, revive_max_attempts=3, revive_pause_if_dead=False,
-    language="en", theme="abysse", notify_involuntary_pause=False)
+    language="en", theme="abysse", notify_involuntary_pause=False,
+    check_updates=False)
 
 
 class TestSettings(unittest.TestCase):

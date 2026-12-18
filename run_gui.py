@@ -67,7 +67,7 @@ def main() -> int:
     app.setApplicationName(i18n.tr("app_title"))
     app.setStyleSheet(load_theme(theme))
     app.setQuitOnLastWindowClosed(True)
-    win = MainWindow(LOGS, observe=args.observation, first_run=first_run)
+    win = MainWindow(LOGS, observe=args.observation, first_run=first_run, check_updates=FROZEN)
     win.show()
     return app.exec()
 
