@@ -174,6 +174,10 @@ class DisarmSolver:
         self._track_start = 0.0
         self._fit_x = 0.0
         self._inactive_since: float | None = None
+        # Décalage appris sur CE coffre (px, dans le sens du mouvement) : un essai
+        # raté avec un écart énorme se répète à l'identique (+93 à +105 px quatre
+        # fois de suite chez le frère, 17/12 → piège) ; l'essai suivant en tient compte.
+        self.correction = 0.0
 
     # ----------------------------------------------------------------- état
     def _reset_tracking(self) -> None:
@@ -294,6 +298,7 @@ class DisarmSolver:
         d, step = m
         x = self._fit_x
         offset, spread = self.landing(step)
+        offset += self.correction
         target = x + d * offset
         # ne jamais viser au-delà d'un rebond (arrêt le plus lointain compris)
         if not (step <= target - spread and target + spread <= self.w - step):

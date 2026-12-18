@@ -14,7 +14,8 @@ from app.bot.calibration import Calibration  # noqa: E402
 class TestPari(unittest.TestCase):
     def calib(self, reactions):
         c = Calibration(Path(tempfile.mkdtemp()) / "calib.json")
-        c.data["reactions"] = {k: dict(v) for k, v in reactions.items()}
+        c.data["reactions"] = {k: [0] * v.get("0", 0) + [1] * v.get("1", 0)
+                               for k, v in reactions.items()}
         return c
 
     def test_pas_de_pari_sur_un_decalage_peu_mesure(self):
@@ -28,6 +29,34 @@ class TestPari(unittest.TestCase):
         off, r, share = c.best_bet()
         self.assertEqual((off, r), (8, 1))
         self.assertGreater(share, 0.85)
+
+
+
+class TestFenetreDesReactions(unittest.TestCase):
+    def test_vieilles_mesures_oubliees(self):
+        # PC du frère : 31 vieux r1 à 12 ms, puis r0 à chaque fois.
+        c = Calibration(Path(tempfile.mkdtemp()) / "calib.json")
+        for _ in range(31):
+            c.record_reaction(12, 1)
+        for _ in range(10):
+            c.record_reaction(12, 0)
+        self.assertIsNone(c.mastered())               # 20 r1 / 10 r0 dans la fenêtre
+        for _ in range(30):
+            c.record_reaction(12, 0)
+        self.assertEqual(c.counts(12), (30, 0))
+        self.assertEqual(c.mastered(), (12, 0))
+
+    def test_ancien_fichier_oublie_le_reste_garde(self):
+        import json
+        path = Path(tempfile.mkdtemp()) / "calib.json"
+        path.write_text(json.dumps({"reactions": {"12": {"0": 100, "1": 31}, "8": [0, 0, 1]},
+                                    "brake": {"0.0100": [0.02]}}), encoding="utf-8")
+        c = Calibration(path)
+        self.assertEqual(c.counts(12), (0, 0))
+        self.assertEqual(c.counts(8), (2, 1))
+        self.assertEqual(c.data["brake"], {"0.0100": [0.02]})
+        c.save()
+        self.assertEqual(Calibration(path).counts(8), (2, 1))
 
 
 if __name__ == "__main__":

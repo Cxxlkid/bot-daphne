@@ -53,3 +53,23 @@ class TestGrandesZones(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCorrection(unittest.TestCase):
+    def test_la_correction_deplace_l_arret_prevu(self):
+        def first_click(corr):
+            s = DisarmSolver(W)
+            s.correction = corr
+            for i in range(600):
+                if s.update(i * FRAME_S, True, ZONES, cursor(i)) == "CLICK":
+                    return s._plan
+        a, b = first_click(0.0), first_click(100.0)
+        self.assertIsNotNone(a)
+        self.assertIsNotNone(b)
+        # Le curseur dépasse de 100 px : l'arrêt prévu est 100 px plus loin que le
+        # simple freinage, donc le bot clique 100 px plus tôt.
+        da = (a.predicted_x - a.x_seen) * a.direction
+        db = (b.predicted_x - b.x_seen) * b.direction
+        self.assertAlmostEqual(db - da, 100.0, delta=1.0)
+        zone = b.zone
+        self.assertLessEqual(abs(b.predicted_x - zone.center), zone.half)

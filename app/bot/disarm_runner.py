@@ -101,6 +101,13 @@ def run_disarm(cap: GameCapture, mouse: Mouse, cfg: Config, calib: Calibration,
                          e.data["frozen_x"], e.data["error_px"], r)
             elif e.kind == "fail":
                 clicks[-1]["success"] = False
+                err = clicks[-1].get("error_px")
+                p = solver._plan
+                if err is not None and p is not None and abs(err) > p.step + 10:
+                    # Écart hors du modèle : le même se répète sur ce coffre.
+                    solver.correction += err        # arrêt prévu d'autant plus loin
+                    log.info("  mini-jeu : écart de %+.0f px, l'essai suivant vise d'autant plus tôt",
+                             err)
                 log.info("  mini-jeu : essai %d RATÉ (-1 fortitude)", attempt)
                 attempt += 1
                 attempt_start = now

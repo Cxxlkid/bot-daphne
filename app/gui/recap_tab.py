@@ -18,7 +18,7 @@ from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QVBoxLayout, QWidget)
 
-from app.bot.calibration import Calibration
+from app.bot.calibration import OFFSETS_MS, Calibration
 from app.bot.revive_learn import LATENCIES_MS, ReviveLearner
 from app.gui import icons
 from app.gui.i18n import tr
@@ -53,7 +53,7 @@ def latest_log(log_dir: Path) -> Path | None:
 def learned_lines(calib: Calibration, revive: ReviveLearner) -> list[str]:
     """Ce que le bot a appris, en deux phrases."""
     lines = []
-    n = sum(sum(c.values()) for c in calib.data.get("reactions", {}).values())
+    n = sum(sum(calib.counts(off)) for off in OFFSETS_MS)     # 30 dernières par décalage
     state = tr("learn_disarm_ok" if calib.mastered() else "learn_disarm_wip")
     lines.append(tr("learn_disarm", state=state, n=n))
     ok = ko = 0

@@ -767,7 +767,7 @@ class Bot:
         outcome = getattr(res, "outcome", "?")
         clicks = getattr(res, "clicks", [])
         log.info("Mini-jeu : %s (%d clic(s))", outcome, len(clicks))
-        self.openers.note_outcome({"reussi": "réussi" if len(clicks) < 2 else "1 raté puis réussi",
+        self.openers.note_outcome({"reussi": "réussi" if len(clicks) < 2 else f"{len(clicks) - 1} raté(s) puis réussi",
                                    "piege": "piège"}.get(outcome, outcome))
         self.stats.disarm_bets += sum(1 for c in clicks if c.get("bet") is not None)
         if outcome == "reussi":
@@ -777,7 +777,7 @@ class Bot:
                 self.stats.disarm_ok_first += 1
         elif outcome == "piege":
             self.stats.disarm_traps += 1
-            self.stats.error("piège déclenché (2 ratés)")
+            self.stats.error(f"piège déclenché ({max(len(clicks), 2)} ratés)")
         if getattr(res, "needs_pause", False):
             self.pause(f"mini-jeu : {outcome}", now)
         # Le mini-jeu a pris la main un moment : on repart d'un écran frais.

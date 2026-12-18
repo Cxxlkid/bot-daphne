@@ -80,6 +80,22 @@ def setup_logging(log_dir: Path, console: bool = True) -> Path:
     return path
 
 
+
+# Veille : tant que le bot est démarré (même en pause ou en attente de flammes),
+# ni le PC ni l'écran ne s'endorment — la capture a besoin de l'écran. PC du
+# frère, nuit du 17/12 : 2 h 11 puis 1 h 17 de veille pendant des pauses.
+# L'état est attaché au fil qui l'a demandé : on le rend à l'arrêt.
+_ES_CONTINUOUS, _ES_SYSTEM_REQUIRED, _ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+
+
+def keep_awake(on: bool) -> bool:
+    try:
+        import ctypes
+        flags = _ES_CONTINUOUS | ((_ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED) if on else 0)
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags))
+    except (AttributeError, OSError):
+        return False
+
 INCIDENT_MAX = 3            # captures par motif d'incident et par séance
 
 class GameActuator:
@@ -248,6 +264,7 @@ class BotRunner:
 
     def run(self) -> str:
         """Lance le bot et bloque jusqu'à son arrêt. Renvoie le texte du récap."""
+        keep_awake(True)
         try:
             self._run()
         except Exception as e:  # noqa: BLE001 — affiché à l'utilisateur, détaillé dans le journal
@@ -257,6 +274,7 @@ class BotRunner:
             if not self.stats.stop_reason:
                 self.stats.stop_reason = "erreur du programme (voir le journal)"
         finally:
+            keep_awake(False)
             with self._lock:
                 self._snap.state = "arret"
                 if self.bot is not None and self.bot.stopped:

@@ -133,3 +133,17 @@ class TestRunner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVeille(unittest.TestCase):
+    def test_veille_empechee_puis_rendue(self):
+        from unittest import mock
+        from app.bot import runner as runner_mod
+        calls = []
+        fake = mock.MagicMock()
+        fake.SetThreadExecutionState.side_effect = lambda f: calls.append(f) or 1
+        with mock.patch("ctypes.windll") as windll:
+            windll.kernel32 = fake
+            self.assertTrue(runner_mod.keep_awake(True))
+            self.assertTrue(runner_mod.keep_awake(False))
+        self.assertEqual(calls, [0x80000003, 0x80000000])

@@ -15,7 +15,7 @@ class Stats:
     battles: int = 0
     chests: int = 0                 # ouvertures lancées (« Who will open it? »)
     disarm_ok_first: int = 0        # réussis du 1er coup
-    disarm_ok_second: int = 0       # réussis au 2e essai
+    disarm_ok_second: int = 0       # réussis après un ou plusieurs ratés
     disarm_traps: int = 0           # 2 ratés : piège déclenché
     disarm_bets: int = 0            # clics « pari » (coffres durs)
     rewards_clicks: int = 0
@@ -52,7 +52,7 @@ class Stats:
         disarms = self.disarm_ok_first + self.disarm_ok_second + self.disarm_traps
         return (f"{(time.time() - self.started) / 60:.0f} min, {self.runs} tours "
                 f"({self.runs / h:.1f}/h), {self.battles} combats, {self.chests} coffres, "
-                f"mini-jeux {self.disarm_ok_first} du 1er coup / {self.disarm_ok_second} au 2e / "
+                f"mini-jeux {self.disarm_ok_first} du 1er coup / {self.disarm_ok_second} après raté / "
                 f"{self.disarm_traps} pièges sur {disarms} ({self.disarm_bets} paris)"
                 + (f", {self.defeats} défaite(s), {len(self.flames_used)} flamme(s)"
                    if self.defeats or self.flames_used else "")

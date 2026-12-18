@@ -99,12 +99,12 @@ class TestRecap(unittest.TestCase):
 
     def test_appris(self):
         (self.dir / "calibration.json").write_text(json.dumps(
-            {"reactions": {"0": {"0": 20, "1": 16}, "12": {"1": 22, "0": 4}}}), encoding="utf-8")
+            {"reactions": {"0": [0] * 20 + [1] * 10, "12": [1] * 22 + [0] * 4}}), encoding="utf-8")
         (self.dir / "revive.json").write_text(json.dumps(
             {"latency": {"30": {"ok": 2, "ko": 1}}}), encoding="utf-8")
         lines = learned_lines(Calibration(self.dir / "calibration.json"),
                               ReviveLearner(self.dir / "revive.json"))
-        self.assertIn("62 essais", lines[0])
+        self.assertIn("56 essais", lines[0])
         self.assertIn("2 réussie(s) sur 3", lines[1])
 
 

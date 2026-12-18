@@ -73,7 +73,7 @@ def build(stats: Stats, flames: Flames | None, now: float | None = None,
              + (f", dont {stats.defeats} perdu(s) puis refait(s)" if stats.defeats else ""))
     L.append(f"Coffres ouverts : {stats.chests}")
     L.append(f"   réussis du 1er coup  : {stats.disarm_ok_first}")
-    L.append(f"   réussis au 2e essai  : {stats.disarm_ok_second}")
+    L.append(f"   réussis après raté   : {stats.disarm_ok_second}")
     L.append(f"   ratés (piège)        : {stats.disarm_traps}")
     L.append(f"   taux de réussite     : {_pct(ok, disarms)}")
     if stats.chests > disarms:

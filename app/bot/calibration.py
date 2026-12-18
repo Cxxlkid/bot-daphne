@@ -23,9 +23,14 @@ OFFSETS_MS = (0, 4, 8, 12)
 MASTER_MIN_SAMPLES = 12      # clics minimum sur un décalage avant de lui faire confiance
 MASTER_MIN_SHARE = 0.95      # part minimale de la même réaction
 BRAKE_KEEP = 50              # mesures de freinage gardées par vitesse
+REACTION_KEEP = 30           # réactions gardées par décalage (les plus récentes). Avant
+                             # le 18/12 tout s'additionnait : chez le frère, 31 vieux « r1 »
+                             # bloquaient à 76 % alors que 142 mesures d'affilée disaient r0
+                             # → jamais « maîtrisée », 97 paris et ~1 h 40 d'attente par nuit.
 
 # Point de départ : les 8 clics du bot du 12/12 (sans décalage).
-SEED = {"reactions": {"0": {"0": 5, "1": 3}}, "brake": {}}
+# Réactions : liste des dernières mesures (0 ou 1) par décalage.
+SEED = {"reactions": {"0": [0, 0, 0, 0, 0, 1, 1, 1]}, "brake": {}}
 
 
 class Calibration:
@@ -36,21 +41,27 @@ class Calibration:
         if path.exists():
             try:
                 loaded = json.loads(path.read_text(encoding="utf-8"))
-                self.data["reactions"].update(loaded.get("reactions", {}))
+                for off, v in loaded.get("reactions", {}).items():
+                    # Ancien format (totaux depuis le début) : oublié, on réapprend.
+                    if isinstance(v, list):
+                        self.data["reactions"][off] = [int(r) for r in v if r in (0, 1)][-REACTION_KEEP:]
+                    elif isinstance(v, dict):
+                        self.data["reactions"].pop(off, None)
                 self.data["brake"].update(loaded.get("brake", {}))
             except (OSError, ValueError):
                 pass   # fichier abîmé : on repart du point de départ
 
     # --------------------------------------------------------------- réaction
     def counts(self, offset_ms: int) -> tuple[int, int]:
-        c = self.data["reactions"].get(str(offset_ms), {})
-        return int(c.get("0", 0)), int(c.get("1", 0))
+        lst = self.data["reactions"].get(str(offset_ms), [])
+        return lst.count(0), lst.count(1)
 
     def record_reaction(self, offset_ms: int, r: int) -> None:
         if r not in (0, 1):
             return   # 2 images ou plus : mesure douteuse, on ne l'apprend pas
-        c = self.data["reactions"].setdefault(str(offset_ms), {})
-        c[str(r)] = int(c.get(str(r), 0)) + 1
+        lst = self.data["reactions"].setdefault(str(offset_ms), [])
+        lst.append(r)
+        del lst[:-REACTION_KEEP]
 
     def mastered(self) -> tuple[int, int] | None:
         """(décalage, réaction) si un décalage donne toujours la même réaction."""
