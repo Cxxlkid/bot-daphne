@@ -59,6 +59,7 @@ WAIT_CLOSE_MAX_S = 120.0  # attente sans rien faire que l'interface se ferme
 CHECK_EVERY_S = 0.25      # contrôle « ⊗ » + PV pendant le suivi
 DEFAULT_AIM = 6.0         # rayon visé (px de référence) si l'orange n'est pas mesuré
 LATE_S = 0.012            # clic prévu déjà passé de plus de X s : on attend le cercle suivant
+MAX_UNCLEAR = 4           # observations ambiguës d'affilée avant d'abandonner
 SAVE_EVERY = 2            # images du gros plan gardées (1 sur N)
 
 
@@ -189,7 +190,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         return samples, oranges
 
     outcome: str | None = None
-    corpse_clicks = start_clicks = 0
+    corpse_clicks = start_clicks = unclear = 0
     try:
         visible, hp = check()
         note(f"debut hp={hp}")
@@ -198,7 +199,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         if not visible:
             outcome = "ferme"
         while outcome is None:
-            if hp is None or hp < cfg.revive_min_hp:
+            if (hp is None or hp < cfg.revive_min_hp) and not cfg.revive_even_if_mc_dies:
                 outcome = "pv_trop_bas"
                 log.warning("Résurrection pas tentée : PV du perso principal %s, minimum "
                             "réglé %.0f %% (un raté coûte ≈ 180 PV). Le bot attend que "
@@ -215,6 +216,16 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
 
             samples, oranges = observe_rings(IDENTIFY_S)
             tr = trend(samples)
+            if tr.kind is None and tr.inward >= 1 and tr.outward == 0:
+                # Un seul cercle vers le centre : à 30 fps (PC du frère, 19-20/12) un
+                # passage dure ~0,5 s et la 1re seconde n'en montre qu'un. Une seconde
+                # de plus avant de décider ; sinon le « clic de départ » tombe en plein
+                # mini-jeu (= essai raté, PV 100 → 50 → 25 %).
+                more, more_o = observe_rings(IDENTIFY_S)
+                samples, oranges = samples + more, oranges + more_o
+                tr = trend(samples)
+                if tr.kind is None and tr.inward >= 1 and tr.outward == 0:
+                    tr.inward = max(tr.inward, 2)       # cercles vers le centre seulement
             orange = median(oranges) if len(oranges) >= 5 else None
             note(f"vue {tr.kind} in={tr.inward} out={tr.outward} orange={orange}")
             visible, hp_now = check()
@@ -225,6 +236,15 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
                 hp = hp_now
 
             if tr.kind != "in":
+                if tr.inward > 0 and tr.kind != "out":
+                    # Cercles vers le centre mêlés à du bruit : jamais de clic de
+                    # départ en plein mini-jeu, on réobserve (borné).
+                    unclear += 1
+                    if unclear > MAX_UNCLEAR:
+                        outcome = "delai"
+                        wait_closed("cercles illisibles")
+                        break
+                    continue
                 if orange is not None or tr.kind == "out":
                     # Gros plan en attente : un clic au centre lance le mini-jeu.
                     if start_clicks >= MAX_START_CLICKS:

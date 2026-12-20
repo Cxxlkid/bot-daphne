@@ -42,19 +42,24 @@ class FlameRow(QWidget):
         self.back: list[float] = []          # heures de retour (time.time)
         self.recharge_s = 3 * 3600.0
         self.now = time.time()
+        self.total = FLAMES_TOTAL
         self.setFixedSize(FLAMES_TOTAL * self.CELL.width(), self.CELL.height())
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
-    def set_state(self, back: list[float], recharge_h: float, now: float | None = None) -> None:
+    def set_state(self, back: list[float], recharge_h: float, now: float | None = None,
+                  total: int = FLAMES_TOTAL) -> None:
+        if total != self.total:
+            self.total = total
+            self.setFixedSize(total * self.CELL.width(), self.CELL.height())
         self.now = time.time() if now is None else now
-        self.back = sorted(t for t in back if t > self.now)[:FLAMES_TOTAL]
+        self.back = sorted(t for t in back if t > self.now)[:self.total]
         self.recharge_s = max(1.0, recharge_h * 3600)
         self.update()
 
     def cells(self) -> list[float | None]:
         """Pour chaque flamme, de gauche à droite : None si prête, sinon
         l'heure de retour (les prêtes d'abord, puis la plus proche du retour)."""
-        lit = FLAMES_TOTAL - len(self.back)
+        lit = self.total - len(self.back)
         return [None] * lit + list(self.back)
 
     def progress(self, back: float) -> float:

@@ -262,17 +262,26 @@ class SettingsTab(QWidget):
         self._add(s, self._dspin("revive_min_hp", 10, 100, 5, "%", 0, scale=0.01))
         self._add(s, self._spin("revive_max_attempts", 1, 5))
         self._add(s, self._check("revive_pause_if_dead"))
+        self._add(s, self._check("revive_even_if_mc_dies"))
 
     def _section_defeat(self) -> None:
         s = self._section("sec_defeat")
         self._add(s, self._dspin("flame_recharge_h", 0.5, 24, 0.5, tr("u_h")))
+        m = QComboBox()
+        for n in (3, 4):
+            m.addItem(str(n), n)
+        m.setMinimumWidth(240)
+        self._add(s, Row("flames_max", m, lambda: {"flames_max": m.currentData()},
+                         lambda c: m.setCurrentIndex(max(0, m.findData(c.flames_max))),
+                         m.currentIndexChanged))
         w = QComboBox()
-        for n in (1, 2):
+        for n in (1, 2, 3):
             w.addItem(tr("flames_n", n=n), n)
         w.setMinimumWidth(240)
         self._add(s, Row("flames_before_wait", w, lambda: {"flames_before_wait": w.currentData()},
                          lambda c: w.setCurrentIndex(max(0, w.findData(c.flames_before_wait))),
                          w.currentIndexChanged))
+        self._add(s, self._check("defeat_never_stop"))
 
     def _section_autostop(self) -> None:
         s = self._section("sec_autostop")

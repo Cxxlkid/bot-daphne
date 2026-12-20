@@ -207,6 +207,21 @@ TEXTS: dict[str, dict[str, str]] = {
     "f_flame_recharge_h": {"fr": "Recharge d'une flamme", "en": "Flame recharge"},
     "h_flame_recharge_h": {"fr": "Temps avant qu'une flamme utilisée (Rise again) revienne.",
                            "en": "Time before a used flame (Rise again) comes back."},
+    "f_flames_max": {"fr": "Flammes au maximum", "en": "Maximum flames"},
+    "h_flames_max": {"fr": "Nombre de flammes de résurrection de ton compte (3 ou 4).",
+                     "en": "Number of resurrection flames on your account (3 or 4)."},
+    "f_defeat_never_stop": {"fr": "Ne jamais s'arrêter sur une défaite",
+                            "en": "Never stop on a defeat"},
+    "h_defeat_never_stop": {"fr": "Utilise toutes les flammes, même la dernière ; sans flamme, attend "
+                                  "sur le menu qu'une revienne. Jamais « Accept death ».",
+                            "en": "Uses every flame, even the last; with none left, waits on the "
+                                  "menu for one to come back. Never \"Accept death\"."},
+    "f_revive_even_if_mc_dies": {"fr": "Tenter même si le perso principal peut en mourir",
+                                 "en": "Try even if the main character may die"},
+    "h_revive_even_if_mc_dies": {"fr": "Ignore le minimum de PV. S'il meurt : défaite, et Rise again "
+                                       "contre une flamme (selon les réglages des flammes).",
+                                 "en": "Ignores the minimum HP. If they die: defeat, then Rise again "
+                                       "for a flame (per the flame settings)."},
     "f_flames_before_wait": {"fr": "Attendre après", "en": "Wait after"},
     "h_flames_before_wait": {"fr": "Flammes en recharge avant que le bot attende (la dernière reste en réserve).",
                              "en": "Flames recharging before the bot waits (the last one is kept in reserve)."},

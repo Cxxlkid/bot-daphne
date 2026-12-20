@@ -122,6 +122,17 @@ class TestChronometrage(unittest.TestCase):
         self.assertLess(abs(r_click - 22), 8)
 
 
+class TestTrenteFps(unittest.TestCase):
+    def test_un_cercle_par_seconde_a_30_fps(self):
+        # PC du frère, 20/12 : mini-jeu déjà lancé, un seul passage par seconde.
+        import csv
+        rows = [(float(t), float(r)) for t, r in csv.reader(open(ROOT / "tests/data/revive_30fps_frere.csv"))]
+        first = [x for x in rows if x[0] <= 3.4]
+        t1 = trend(first)
+        self.assertEqual((t1.inward, t1.outward, t1.kind), (1, 0, None))   # d'où l'observation en plus
+        self.assertEqual(trend(rows).kind, "in")
+
+
 class TestApprentissage(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -192,7 +203,7 @@ class TestMachine(unittest.TestCase):
         s.run(Screen.BATTLE, 2, spd=True, auto=True)
         s.run(Screen.EXPLORATION, 1)
         self.assertIsNone(s.bot.paused)
-        self.assertEqual((s.stats.revives, s.stats.revives_missed), (1, 0))
+        self.assertEqual((s.stats.revives, s.stats.revives_missed), (0, 0))   # résultat inconnu
 
     def test_interface_fermee_apres_rate_pause(self):
         s = self.sim("ferme", ko=1)

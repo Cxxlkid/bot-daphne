@@ -775,7 +775,7 @@ class MainWindow(QMainWindow):
             back = Flames(self.flames_path, recharge_h=cfg.flame_recharge_h).recharge_times(now)
         else:
             back = []
-        self.flame_row.set_state(back, cfg.flame_recharge_h, now)
+        self.flame_row.set_state(back, cfg.flame_recharge_h, now, cfg.flames_max)
         back = sorted(t for t in back if t > now)
         self.flames_label.setText(
             tr("flames_back", n=len(back), h=time.strftime("%H:%M", time.localtime(back[0])))

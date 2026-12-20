@@ -39,6 +39,8 @@ class Config:
     # le tour puis attend à la sélection d'étage qu'une flamme revienne.
     flame_recharge_h: float = 3.0
     flames_before_wait: int = 2
+    flames_max: int = 3                     # flammes du compte (3, ou 4 chez le frère)
+    defeat_never_stop: bool = False         # défaite : toutes les flammes, sans flamme on attend
     # Poison (voir CONCEPTION « Poison ») : soigner avec LATUMOFIS niveau 1,
     # hors combat. Healers dans l'ordre (2 = perso principal, en haut au
     # milieu) : si l'un n'a plus de MP (ou pas le sort), on passe au suivant.
@@ -65,6 +67,7 @@ class Config:
     revive_min_hp: float = 0.5              # PV du perso principal (part de la barre) pour tenter
     revive_max_attempts: int = 2            # ratés au plus (≈ 180 PV chacun)
     revive_pause_if_dead: bool = True       # compagnon resté mort : pause à la fin du combat
+    revive_even_if_mc_dies: bool = False    # tenter même sous le minimum de PV (défaite possible)
     # Interface (phase 5) : langue des textes de la fenêtre, notification
     # Windows quand le bot se met en pause tout seul.
     language: str = "fr"
@@ -88,8 +91,11 @@ class Config:
             errors.append("opener_resume_heart doit être au moins égal à opener_min_heart")
         if self.flame_recharge_h <= 0:
             errors.append("flame_recharge_h doit être positif")
-        if not 1 <= self.flames_before_wait <= 2:
-            errors.append("flames_before_wait : 1 ou 2 (jamais 3 : la dernière flamme reste en réserve)")
+        if self.flames_max not in (3, 4):
+            errors.append("flames_max : 3 ou 4")
+        if not 1 <= self.flames_before_wait <= self.flames_max - 1:
+            errors.append(f"flames_before_wait : de 1 à {self.flames_max - 1} "
+                          "(la dernière flamme reste en réserve)")
         if self.cure_poison and not self.healer_slots:
             errors.append("healer_slots est vide")
         if any(s not in range(1, 7) for s in self.healer_slots):

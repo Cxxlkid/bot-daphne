@@ -163,6 +163,39 @@ class TestDefaite(unittest.TestCase):
         self.assertNotIn("Rise again", s.act.names())
         self.assertIn("1 flamme", s.bot.paused)
 
+    def test_ne_jamais_s_arreter_derniere_flamme(self):
+        s = Sim(Config(defeat_never_stop=True))
+        defeat(s, flames=1)
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual(s.act.names().count("Rise again"), 1)
+
+    def test_ne_jamais_s_arreter_limite_atteinte(self):
+        fl = Flames(None)
+        fl.uses = [T0 - 600, T0 - 300]                # 2 en recharge : pause d'habitude
+        s = Sim(Config(defeat_never_stop=True), flames=fl)
+        defeat(s, flames=2)
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual(s.act.names().count("Rise again"), 1)
+
+    def test_ne_jamais_s_arreter_sans_flamme_attend(self):
+        s = Sim(Config(defeat_never_stop=True))
+        defeat(s, flames=0, seconds=600)
+        self.assertIsNone(s.bot.paused)               # attend sur le menu
+        self.assertNotIn("Rise again", s.act.names())
+        s.run(Screen.DEFEAT, 2, flames=1)             # une flamme revient
+        self.assertEqual(s.act.names().count("Rise again"), 1)
+        self.assertFalse([n for n in s.act.names() if "ccept" in n])
+
+    def test_ne_jamais_s_arreter_garde_fou(self):
+        s = Sim(Config(defeat_never_stop=True))
+        defeat(s, flames=0, seconds=3 * H + 960)
+        self.assertIn("aucune flamme revenue", s.bot.paused)
+
+    def test_option_desactivee_par_defaut(self):
+        self.assertFalse(Config().defeat_never_stop)
+        self.assertFalse(Config().revive_even_if_mc_dies)
+        self.assertEqual(Config().flames_max, 3)
+
     def test_relance_du_bot_pendant_la_recharge(self):
         fl = Flames(None)
         fl.uses = [T0 - 2 * H, T0 - 1 * H]            # 2 flammes utilisées avant la relance
@@ -214,6 +247,8 @@ class TestFlammes(unittest.TestCase):
 
     def test_reglages(self):
         self.assertTrue(Config(flames_before_wait=3).validate())
+        self.assertFalse(Config(flames_before_wait=3, flames_max=4).validate())
+        self.assertTrue(Config(flames_max=5).validate())
         self.assertTrue(Config(flame_recharge_h=0).validate())
         self.assertFalse(Config().validate())
 

@@ -172,6 +172,7 @@ class Memory:
     doubt_saved: bool = False             # capture d'un cœur douteux déjà faite pour ce coffre
     doubt_since: float | None = None      # chiffre douteux vu sans interruption depuis
     defeat_new: bool | None = None        # menu de défaite en cours : nouvelle défaite ? (None = pas décidé)
+    defeat_wait_since: float | None = None  # sans flamme (« ne jamais s'arrêter ») : attente sur le menu
 
 
 class Bot:
@@ -318,8 +319,8 @@ class Bot:
             log.info("Fin de l'attente (%s).", self._wait_details(now))
             self.resume(now)
         self._now = now
-        if self._last_progress is None:
-            self._last_progress = now
+        if self._last_progress is None or self.m.defeat_wait_since is not None:
+            self._last_progress = now         # attente voulue d'une flamme : pas « bloqué »
         if now - self._last_progress > STALL_S:
             self.pause(f"bloqué : ni clic ni changement d'écran depuis {STALL_S / 60:.0f} min "
                        f"(écran : {self.m.screen.value if self.m.screen else '?'})", now)
@@ -381,6 +382,7 @@ class Bot:
                 self.stop(f"{self.stats.runs} tours faits")
         if screen == Screen.DEFEAT:
             self.m.defeat_new = None
+            self.m.defeat_wait_since = None
             self.dead_companion = None    # Rise again refait le combat : le compagnon revient
         if self.dead_companion and screen not in (Screen.BATTLE, Screen.UNKNOWN, Screen.REVIVE,
                                                   Screen.LOADING, Screen.DEFEAT):
@@ -737,14 +739,29 @@ class Bot:
                 log.warning("DÉFAITE : menu Rise again (%s flamme(s) allumée(s), %d en recharge "
                             "d'après l'historique).", st.flames, n)
                 self.incident("defaite")
-                if self.flames.limit_reached(t):
+                if self.cfg.defeat_never_stop:
+                    pass                          # option : toutes les flammes, voir plus bas
+                elif self.flames.limit_reached(t):
                     self.pause(f"défaite alors que {n} flamme(s) sont déjà en recharge : dernière "
                                f"flamme gardée (F8 = Rise again quand même)", now, capture=False)
                     return
-                if st.flames is not None and st.flames <= 1:
+                if st.flames is not None and st.flames <= 1 and not self.cfg.defeat_never_stop:
                     self.pause(f"défaite avec {st.flames} flamme allumée : le bot ne l'utilise pas "
                                f"(F8 = Rise again quand même)", now, capture=False)
                     return
+        if self.cfg.defeat_never_stop and st.flames == 0:
+            # Option « ne jamais s'arrêter » : aucune flamme allumée, on attend sur
+            # le menu qu'une revienne (jamais « Accept death »). Garde-fou : pause
+            # si rien ne revient dans le délai de recharge (+ 15 min).
+            if self.m.defeat_wait_since is None:
+                self.m.defeat_wait_since = t
+                log.warning("Défaite sans flamme allumée : le bot attend sur le menu qu'une "
+                            "flamme revienne (option « ne jamais s'arrêter »).")
+            elif t - self.m.defeat_wait_since > self.cfg.flame_recharge_h * 3600 + 900:
+                self.pause("défaite : aucune flamme revenue après la recharge prévue "
+                           "(F8 = réessayer)", now)
+                self.m.defeat_wait_since = None
+            return
         before = self.m.clicks_on_screen.get("Rise again", 0)
         self._try_click("Rise again", L.DEFEAT_RISE, now)
         if self.m.defeat_new and before == 0 and self.m.clicks_on_screen.get("Rise again", 0) == 1:
@@ -804,10 +821,11 @@ class Bot:
         elif outcome == "ferme" and not failed:
             # Interface fermée par le jeu sans raté vu (PV intacts) : 18/12, chez le
             # frère, elle s'est fermée 2 s après le clic de départ et personne
-            # n'était mort. Le bot ne met plus en pause pour ça.
-            self.stats.revives += 1
-            log.warning("  résurrection : interface fermée sans raté, compagnon "
-                        "probablement ressuscité : le bot continue.")
+            # n'était mort. Le bot ne met plus en pause pour ça. Mais ce n'est pas
+            # une réussite sûre (19/12 : fermée puis défaite 30 s plus tard) : pas
+            # comptée comme ressuscité.
+            log.warning("  résurrection : interface fermée sans clic du bot, résultat "
+                        "inconnu : le bot continue.")
         elif outcome == "perso_mort":
             self.stats.error("résurrection ratée : perso principal mort")
         elif outcome != "observation":
