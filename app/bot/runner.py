@@ -322,6 +322,13 @@ class BotRunner:
         def disarm():
             res = run_disarm(cap, mouse, cfg, calib, log_dir / "disarm", observe=observe)
             log.info("  %s", calib.summary())
+            if res.outcome in ("curseur_fige", "delai") and not res.clicks:
+                # Rien ne bougeait et le bot n'a jamais cliqué : était-ce bien un
+                # mini-jeu ? Sinon, pas de pause, le bot relit l'écran.
+                frame = cap.grab()
+                if frame is not None and classify(frame).screen != Screen.DISARM:
+                    log.warning("  ce n'était pas le mini-jeu : le bot relit l'écran.")
+                    res.outcome = "jauge_disparue"
             return res
 
         def revive():

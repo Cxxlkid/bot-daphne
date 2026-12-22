@@ -69,7 +69,12 @@ def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
     # d'orange ont 0 % de rouge, et les écrans tout rouges (mort d'un
     # compagnon) n'ont pas de zone.
     lit = (hue >= 10) & (hue <= 40) & (sat > 60) & (val > 200)
-    zone_cols = (orange | lit).sum(axis=0) > 0.4 * h
-    zone_ratio = float(zone_cols.mean())
-    active = zone_ratio > 0.004 and red_ratio > 0.10 and red_ratio + zone_ratio > 0.60
+    zone_height = (orange | lit).sum(axis=0)
+    zone_ratio = float((zone_height > 0.4 * h).mean())
+    # Une vraie zone est pleine (~95 % de la hauteur). Les flammes du menu de
+    # défaite, jaunes sur un écran devenu tout rouge, sont à la même place mais
+    # font ~55 % : prises pour la jauge le 19/12 chez le frère (2 défaites, 7 h
+    # de pause). Contrôle : 10 images perdues sur 8 977 de vraies jauges, isolées.
+    solid_ratio = float((zone_height > 0.8 * h).mean())
+    active = zone_ratio > 0.004 and solid_ratio > 0.004 and red_ratio > 0.10 and red_ratio + zone_ratio > 0.60
     return GaugeReading(active, zones, cursor_x, red_ratio, w)

@@ -34,6 +34,7 @@ from app.gui import update_check
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
 from app.gui.i18n import tr
+from app.gui.onscreen import OnScreenMessage
 from app.gui.settings_tab import SettingsTab
 from app.gui.recap_tab import RecapTab
 from app.gui.install_tab import InstallTab
@@ -182,6 +183,8 @@ class MainWindow(QMainWindow):
         self.minimize_while_running = False
         self.closing = False
         self.notifications: list[tuple[str, str]] = []     # (titre, texte), pour les tests
+        self.onscreen = OnScreenMessage()
+        self.messages: list[str] = []           # messages affichés sur le jeu, pour les tests
         self.alert_since: float | None = None   # début de l'alerte affichée (time.time)
         self.alert_hidden = ""                  # erreur que l'utilisateur a masquée
         # Rythme de la session : (heure, coffres cumulés, cœur estimé par case).
@@ -601,6 +604,15 @@ class MainWindow(QMainWindow):
         if self.tray is not None:
             self.tray.showMessage(title, text, app_icon(), 15000)
 
+    def show_on_game(self, text: str) -> None:
+        """Court message par-dessus le jeu (confirme F10, fenêtre réduite ou non)."""
+        self.messages.append(text)
+        if not self.manage_placement:
+            return                        # tests : pas de vraie fenêtre de jeu
+        game = self.find_game((self.cfg or self.settings.saved_cfg).game_window_title)
+        if game is not None:
+            self.onscreen.show_text(text, game.client.left, game.client.top)
+
     # ------------------------------------------------------------- mise à jour
     def poll(self) -> None:
         snap = self.runner.snapshot() if self.runner else None
@@ -620,6 +632,9 @@ class MainWindow(QMainWindow):
             if title and (self.cfg is None or self.cfg.notify_involuntary_pause):
                 self.notify(title, snap.error or snap.reason)
             self._follow_window(self.prev, snap)
+            if self.prev is not None and snap.last_run != self.prev.last_run \
+                    and snap.state != "arret":
+                self.show_on_game(tr("msg_last_run_on" if snap.last_run else "msg_last_run_off"))
             self.prev = snap
         self._pull_events()
         self.settings.set_locked(alive)

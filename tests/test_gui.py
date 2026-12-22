@@ -212,9 +212,12 @@ class TestWindow(unittest.TestCase):
         self.assertTrue(wait_until(lambda: self.state() and w.prev.last_run))
         self.assertIn("arrêt à la fin du tour", w.state_detail.text())
         self.assertIn("Annuler", w.btn_last_run.text())
+        self.assertEqual(w.messages, ["Bot : arrêt à la fin du tour"])
         w.stop_after_run()
         self.assertTrue(wait_until(lambda: self.state() and not w.prev.last_run))
         self.assertIn("Fin du tour (F10)", w.btn_last_run.text())
+        self.assertEqual(len(w.messages), 2)
+        self.assertIn("annulé", w.messages[1])
 
         w.runner.bot.pause("cœur des ouvreurs illisible", time.perf_counter())
         self.assertTrue(wait_until(lambda: self.state() == "pause"))

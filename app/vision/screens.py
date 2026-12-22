@@ -162,8 +162,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     l, t, r, b = DISARM_BAR.to_px(w, h)
     g = read_gauge(frame[t:b, l:r])
     sc["jauge_rouge"] = round(g.red_ratio, 2)
-    if g.active:
-        return ScreenState(Screen.DISARM, sc)
+    if g.active and not (ok("defeat_rise") and ok("defeat_accept")):
+        return ScreenState(Screen.DISARM, sc)     # flammes ≠ jauge : le menu de défaite gagne
 
     if ok("revive_close"):
         return ScreenState(Screen.REVIVE, sc)

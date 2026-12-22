@@ -37,6 +37,15 @@ class TestJauge(unittest.TestCase):
         self.assertIsNotNone(g.cursor_x)
         self.assertEqual(classify(im).screen, Screen.DISARM)
 
+    def test_defaite_a_4_flammes_n_est_pas_un_mini_jeu(self):
+        # 19/12, frère : flammes jaunes sur écran tout rouge, prises pour la jauge.
+        for name, flames in (("48_defaite_4_flammes_frere.jpg", 4),
+                             ("49_defaite_3_flammes_sur_4_frere.jpg", 3)):
+            im, g = gauge(name)
+            self.assertFalse(g.active, name)
+            st = classify(im)
+            self.assertEqual((st.screen, st.flames), (Screen.DEFEAT, flames), name)
+
     def test_pas_de_jauge_ailleurs(self):
         for name in ("34_mort_compagnon_gros_plan_rouge.jpg", "02_exploration_hud.webp",
                      "08_coffre_map_qui_ouvre.webp", "07_combat_auto_en_cours.webp"):

@@ -99,6 +99,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_last_run_cancel": {"fr": "Annuler ({key})", "en": "Cancel ({key})"},
     "tip_last_run": {"fr": "Finit le tour en cours, puis s'arrête à la sélection du niveau.",
                      "en": "Finishes the current run, then stops at the level selection."},
+    "msg_last_run_on": {"fr": "Bot : arrêt à la fin du tour", "en": "Bot: stopping after this run"},
+    "msg_last_run_off": {"fr": "Bot : arrêt annulé, il continue", "en": "Bot: stop cancelled, it continues"},
     "last_run_on": {"fr": "arrêt à la fin du tour", "en": "stopping after this run"},
     "state_idle": {"fr": "PRÊT", "en": "READY"},
     "state_demarrage": {"fr": "DÉMARRAGE…", "en": "STARTING…"},
