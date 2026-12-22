@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -30,6 +31,7 @@ from app.core.window import get_game_window
 from app.gui import icons, placement, themes
 from app.gui.dashboard_widgets import (AlertBanner, FlameRow, PartyGrid, Sparkline, UpdateBanner,
                                       chest_rates)
+from app import updater
 from app.gui import update_check
 from app.gui.events import Event, EventFeed, clock
 from app.gui import i18n
@@ -151,7 +153,12 @@ def should_notify(prev: Snapshot | None, snap: Snapshot) -> str | None:
 
 
 class MainWindow(QMainWindow):
-    update_found = Signal(str, str)      # (étiquette, page) : depuis le fil de vérification
+    update_found = Signal(object)        # Release : depuis le fil de vérification
+    update_progress = Signal(int, int)   # (octets reçus, total) : fil de téléchargement
+    update_unpacked = Signal()           # téléchargé et vérifié : l'installeur se lance
+    update_ready = Signal()              # l'installeur tourne : le bot peut se fermer
+    update_error = Signal(str)           # code d'erreur, "" si annulé
+
     def __init__(self, log_dir: Path = LOGS, observe: bool = False,
                  runner_factory: RunnerFactory | None = None,
                  load_config: Callable[[], Config] = config_mod.load,
@@ -190,8 +197,14 @@ class MainWindow(QMainWindow):
         # Rythme de la session : (heure, coffres cumulés, cœur estimé par case).
         self.history: list[tuple[float, int, dict[int, int]]] = []
 
-        self.new_version: tuple[str, str] | None = None
+        self.new_version: update_check.Release | None = None
+        self.update_cancelled = threading.Event()
+        self.update_thread: threading.Thread | None = None
         self.update_found.connect(self._show_update)
+        self.update_progress.connect(lambda d, t: self.update_banner.show_progress(d, t))
+        self.update_unpacked.connect(lambda: self.update_banner.show_restarting())
+        self.update_ready.connect(self.close)
+        self.update_error.connect(self._update_failed)
 
         self.setWindowTitle(self._title())
         self.setWindowIcon(app_icon())
@@ -237,9 +250,61 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         self.vignette = Vignette(root)
 
-    def _show_update(self, tag: str, url: str) -> None:
-        self.new_version = (tag, url)
-        self.update_banner.show_version(tag, url, current=update_check.current_tag(VERSION))
+    def _show_update(self, rel: update_check.Release) -> None:
+        self.new_version = rel
+        self.update_banner.show_version(rel.tag, rel.page, update_check.current_tag(VERSION),
+                                        one_click=bool(rel.url))
+
+    def updating(self) -> bool:
+        return self.update_thread is not None
+
+    def start_update(self) -> None:
+        """Bouton « Mettre à jour » : télécharge en arrière-plan (updater.py)."""
+        rel = self.new_version
+        if rel is None or not rel.url or self.running() or self.updating() \
+                or not self._save_if_dirty():
+            return
+        self.update_cancelled.clear()
+        self.update_banner.show_progress(0, rel.size)
+
+        def run():
+            last = 0.0
+
+            def progress(done: int, total: int) -> None:
+                nonlocal last
+                if time.monotonic() - last > 0.1:
+                    last = time.monotonic()
+                    self.update_progress.emit(done, total)
+            try:
+                new = updater.prepare(rel.url, rel.size, rel.sha256, DATA, progress=progress,
+                                      cancelled=self.update_cancelled.is_set)
+                if self.update_cancelled.is_set():        # annulé juste à la fin
+                    raise updater.Cancelled
+                self.update_unpacked.emit()
+                updater.launch_installer(new, DATA)
+            except updater.Cancelled:
+                self.update_error.emit("")
+            except updater.UpdateError as e:
+                self.update_error.emit(str(e))
+            except Exception:  # noqa: BLE001 — ne jamais rester bloqué sur la barre
+                self.update_error.emit("ecriture")
+            else:
+                self.update_ready.emit()
+        self.update_thread = threading.Thread(target=run, name="maj", daemon=True)
+        self.update_thread.start()
+
+    def _update_failed(self, code: str) -> None:
+        self.update_thread = None
+        shutil.rmtree(DATA / updater.WORK, ignore_errors=True)
+        if self.new_version is not None:
+            self._show_update(self.new_version)
+        if code:
+            self.update_banner.show_failed(tr("update_failed", e=tr(f"update_err_{code}")))
+
+    def update_result(self, ok: bool) -> None:
+        """Premier démarrage après une mise à jour : dire comment ça s'est passé."""
+        text = tr("update_ok", v=update_check.current_tag(VERSION)) if ok else tr("update_rolled_back")
+        self._add_event(Event(0, time.time(), text, "ok" if ok else "warn"))
 
     def _build_dashboard(self) -> QWidget:
         page = QWidget()
@@ -280,9 +345,11 @@ class MainWindow(QMainWindow):
         self.alert.open_capture.connect(lambda path: os.startfile(path))  # noqa: S606
         lay.addWidget(self.alert)
         self.update_banner = UpdateBanner()
-        self.update_banner.download.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
+        self.update_banner.install.connect(self.start_update)
+        self.update_banner.cancel.connect(self.update_cancelled.set)
+        self.update_banner.open_page.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         if self.new_version is not None:          # interface reconstruite (langue)
-            self.update_banner.show_version(*self.new_version, current=update_check.current_tag(VERSION))
+            self._show_update(self.new_version)
         lay.addWidget(self.update_banner)
 
         status = QHBoxLayout()
@@ -457,14 +524,11 @@ class MainWindow(QMainWindow):
         self.poll()
 
     def start(self) -> None:
-        if self.running():
+        if self.running() or self.updating():     # mise à jour en cours : le bot va se fermer
             return
         self._stop_check()
-        if self.settings.dirty():
-            ans = QMessageBox.question(self, tr("app_title"), tr("save_before_start"))
-            if ans == QMessageBox.Yes and not self.settings.save():
-                self.tabs.setCurrentWidget(self.settings)
-                return
+        if not self._save_if_dirty():
+            return
         try:
             cfg = self.load_config()
         except ValueError as e:
@@ -487,6 +551,15 @@ class MainWindow(QMainWindow):
         self.thread = threading.Thread(target=self.runner.run, name="bot", daemon=True)
         self.thread.start()
         self.poll()
+
+    def _save_if_dirty(self) -> bool:
+        """Réglages modifiés : proposer de les enregistrer. False = refusés (invalides)."""
+        if self.settings.dirty():
+            ans = QMessageBox.question(self, tr("app_title"), tr("save_before_start"))
+            if ans == QMessageBox.Yes and not self.settings.save():
+                self.tabs.setCurrentWidget(self.settings)
+                return False
+        return True
 
     def _stop_check(self) -> None:
         """Une seule capture du jeu à la fois : l'étape 2 de l'installation
@@ -689,7 +762,8 @@ class MainWindow(QMainWindow):
         self.btn_last_run.setText(tr("btn_last_run_cancel" if last_run else "btn_last_run",
                                      key=keys["stop_after_run"]))
         self.btn_last_run.setEnabled(alive and state != "demarrage")
-        self.btn_start.setEnabled(not alive)
+        self.btn_start.setEnabled(not alive and not self.updating())
+        self.update_banner.set_running(alive)
         self._show_profile(alive)
         self.btn_pause.setEnabled(alive and state != "demarrage")
         self.btn_stop.setEnabled(alive)
@@ -857,6 +931,7 @@ class MainWindow(QMainWindow):
                 self.stop()
             event.ignore()               # on ferme quand le bot a écrit son récap (poll)
             return
+        self.update_cancelled.set()      # téléchargement en cours : abandonné
         self._stop_check()
         if self.tray is not None:
             self.tray.hide()

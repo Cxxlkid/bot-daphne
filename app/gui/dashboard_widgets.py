@@ -12,7 +12,7 @@ import time
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen,
                            QPixmap, QRadialGradient)
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from app.gui import icons, themes
@@ -513,10 +513,13 @@ class Sparkline(QWidget):
 
 class UpdateBanner(QFrame):
     """Bandeau « nouvelle version » en haut du tableau de bord : version,
-    marche à suivre, bouton Télécharger (ouvre la page GitHub dans le
-    navigateur) et Plus tard (masque jusqu'au prochain démarrage)."""
+    bouton Mettre à jour (télécharge et installe, avec la progression), lien
+    vers la page GitHub et Plus tard (masque jusqu'au prochain démarrage).
+    Sans zip vérifiable, ou après un échec, il reste la page GitHub."""
 
-    download = Signal(str)
+    install = Signal()
+    cancel = Signal()
+    open_page = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -537,20 +540,65 @@ class UpdateBanner(QFrame):
         self.text = QLabel()
         self.text.setObjectName("updateText")
         self.text.setWordWrap(True)
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(8)
         text.addWidget(self.title)
         text.addWidget(self.text)
+        text.addWidget(self.bar)
         row.addLayout(text, 1)
         self.get = QPushButton(tr("update_get"))
         self.get.setObjectName("primary")
-        self.get.clicked.connect(lambda: self.download.emit(self.url))
-        later = QPushButton(tr("update_later"))
-        later.clicked.connect(self.hide)
-        row.addWidget(self.get, 0, Qt.AlignVCenter)
-        row.addWidget(later, 0, Qt.AlignVCenter)
+        self.get.clicked.connect(self.install)
+        self.page = QPushButton(tr("update_page"))
+        self.page.clicked.connect(lambda: self.open_page.emit(self.url))
+        self.later = QPushButton(tr("update_later"))
+        self.later.clicked.connect(self._later)
+        for b in (self.get, self.page, self.later):
+            row.addWidget(b, 0, Qt.AlignVCenter)
+        self.busy = False
+        self.one_click = False
         self.hide()
 
-    def show_version(self, tag: str, url: str, current: str) -> None:
-        self.url = url
+    def _later(self) -> None:
+        if self.busy:
+            self.cancel.emit()
+        else:
+            self.hide()
+
+    def show_version(self, tag: str, url: str, current: str, one_click: bool = True) -> None:
+        self.url, self.one_click = url, one_click
         self.title.setText(tr("update_title", v=tag))
-        self.text.setText(tr("update_text", c=current))
+        self.text.setText(tr("update_text" if one_click else "update_text_page", c=current))
+        self._set_busy(False)
         self.show()
+
+    def _set_busy(self, busy: bool) -> None:
+        self.busy = busy
+        self.bar.setVisible(busy)
+        self.get.setVisible(self.one_click and not busy)
+        self.page.setVisible(not busy)
+        self.later.setEnabled(True)
+        self.later.setText(tr("update_cancel" if busy else "update_later"))
+
+    def show_progress(self, done: int, total: int) -> None:
+        self._set_busy(True)
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(int(1000 * done / max(1, total)))
+        self.text.setText(tr("update_progress", d=f"{done / 1e6:.0f}", t=f"{total / 1e6:.0f}"))
+
+    def show_restarting(self) -> None:
+        self._set_busy(True)
+        self.bar.setRange(0, 0)
+        self.later.setEnabled(False)
+        self.text.setText(tr("update_restarting"))
+
+    def show_failed(self, message: str) -> None:
+        self._set_busy(False)
+        self.text.setText(message)
+        self.show()
+
+    def set_running(self, running: bool) -> None:
+        """Bot en marche : pas de mise à jour (elle le fermerait)."""
+        self.get.setEnabled(not running)
+        self.get.setToolTip(tr("update_tip_running") if running else "")

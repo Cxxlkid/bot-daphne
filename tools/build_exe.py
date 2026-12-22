@@ -3,6 +3,8 @@
 Usage :
     .venv\\Scripts\\python tools\\build_exe.py
 
+    … build_exe.py --version v1.4.9      (essai : numéro imposé, sans étiquette git)
+
 Contenu du dossier livré :
     BotDaphne.exe        le programme (fenêtre du bot, sans console)
     _internal/           Python, Qt, OpenCV, images de reconnaissance, thème, polices
@@ -50,6 +52,8 @@ def version() -> str:
 
 def main() -> int:
     ver = version()
+    if len(sys.argv) == 3 and sys.argv[1] == "--version":
+        ver = f"{time.strftime('%d/%m/%Y')} {sys.argv[2]}"
     from make_icon import make_icon
     icon = make_icon()
     (ROOT / "app" / "_version.py").write_text(

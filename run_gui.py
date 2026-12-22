@@ -17,7 +17,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.paths import FROZEN, LOGS, seed_learned  # noqa: E402
+from app import updater  # noqa: E402
+from app.paths import DATA, FROZEN, LOGS, seed_learned  # noqa: E402
+
+if FROZEN and len(sys.argv) == 4 and sys.argv[1] == updater.INSTALL_ARG:
+    # Lancé par l'ancien bot depuis maj/nouveau/ : remplacer ses fichiers, sans
+    # fenêtre, puis le relancer (voir app/updater.py).
+    updater.install(DATA, Path(sys.argv[2]), int(sys.argv[3]))
+    sys.exit(0)
 
 if FROZEN:
     # Exe sans console : stdout / stderr n'existent pas. On les écrit dans
@@ -53,6 +60,8 @@ def main() -> int:
     ap.add_argument("--observation", action="store_true", help="aucun clic, aucune touche")
     ap.add_argument("--langue", choices=i18n.LANGS, default=None,
                     help="remplace la langue choisie dans les réglages")
+    ap.add_argument(updater.DONE_ARG, dest="maj_ok", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument(updater.FAILED_ARG, dest="maj_echec", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
     sys.excepthook = report_crash
     first_run = not config_mod.CONFIG_PATH.exists()
@@ -69,6 +78,10 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(True)
     win = MainWindow(LOGS, observe=args.observation, first_run=first_run, check_updates=FROZEN)
     win.show()
+    if FROZEN:
+        updater.after_restart(DATA)      # fenêtre ouverte : l'installeur peut finir
+        if args.maj_ok or args.maj_echec:
+            win.update_result(args.maj_ok)
     return app.exec()
 
 

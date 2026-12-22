@@ -286,15 +286,43 @@ TEXTS: dict[str, dict[str, str]] = {
     "lang_en": {"fr": "English", "en": "English"},
     "f_check_updates": {"fr": "Mises à jour", "en": "Updates"},
     "h_check_updates": {"fr": "Au démarrage, regarder sur GitHub si une nouvelle version existe "
-                              "(rien n'est téléchargé tout seul).",
+                              "(rien n'est téléchargé sans ton clic).",
                         "en": "At startup, check GitHub for a new version (nothing is downloaded "
-                              "automatically)."},
+                              "without your click)."},
     "update_title": {"fr": "Nouvelle version disponible : {v}", "en": "New version available: {v}"},
-    "update_text": {"fr": "Tu as la {c}. Télécharge le zip, ferme le bot et décompresse-le "
-                          "par-dessus ce dossier : réglages et apprentissages sont gardés.",
-                    "en": "You have {c}. Download the zip, close the bot and extract it over "
-                          "this folder: settings and learned data are kept."},
-    "update_get": {"fr": "Télécharger", "en": "Download"},
+    "update_text": {"fr": "Tu as la {c}. Le bot se met à jour et redémarre tout seul : réglages "
+                          "et apprentissages sont gardés.",
+                    "en": "You have {c}. The bot updates and restarts by itself: settings and "
+                          "learned data are kept."},
+    "update_text_page": {"fr": "Tu as la {c}. Télécharge le zip, ferme le bot et décompresse-le "
+                               "par-dessus ce dossier : réglages et apprentissages sont gardés.",
+                         "en": "You have {c}. Download the zip, close the bot and extract it over "
+                               "this folder: settings and learned data are kept."},
+    "update_get": {"fr": "Mettre à jour", "en": "Update"},
+    "update_page": {"fr": "Page GitHub", "en": "GitHub page"},
+    "update_cancel": {"fr": "Annuler", "en": "Cancel"},
+    "update_progress": {"fr": "Téléchargement : {d} / {t} Mo", "en": "Downloading: {d} / {t} MB"},
+    "update_restarting": {"fr": "Installation : le bot se ferme et redémarre dans moins d'une minute.",
+                          "en": "Installing: the bot closes and restarts within a minute."},
+    "update_tip_running": {"fr": "Arrête d'abord le bot.", "en": "Stop the bot first."},
+    "update_ok": {"fr": "Mise à jour réussie : tu as la {v}.", "en": "Update complete: you have {v}."},
+    "update_failed": {"fr": "La mise à jour n'a pas marché : {e}. Rien n'a changé. Tu peux réessayer "
+                            "ou prendre le zip sur la page GitHub.",
+                      "en": "The update did not work: {e}. Nothing was changed. You can try again or "
+                            "get the zip from the GitHub page."},
+    "update_rolled_back": {"fr": "La mise à jour n'a pas marché : l'ancienne version a été remise "
+                                 "(détail dans logs\\maj.txt). Tu peux prendre le zip sur la page GitHub.",
+                           "en": "The update did not work: the previous version was restored (details "
+                                 "in logs\\maj.txt). You can get the zip from the GitHub page."},
+    "update_err_source": {"fr": "zip introuvable sur GitHub", "en": "zip not found on GitHub"},
+    "update_err_place": {"fr": "pas assez de place sur le disque (environ 600 Mo)",
+                         "en": "not enough disk space (about 600 MB)"},
+    "update_err_ecriture": {"fr": "impossible d'écrire dans le dossier du bot",
+                            "en": "cannot write to the bot's folder"},
+    "update_err_reseau": {"fr": "téléchargement interrompu", "en": "download interrupted"},
+    "update_err_verification": {"fr": "fichier téléchargé abîmé", "en": "downloaded file is damaged"},
+    "update_err_lancement": {"fr": "l'installation n'a pas pu démarrer (antivirus ?)",
+                             "en": "the installer could not start (antivirus?)"},
     "update_later": {"fr": "Plus tard", "en": "Later"},
     "f_notify_involuntary_pause": {"fr": "Notification de pause", "en": "Pause notification"},
     "h_notify_involuntary_pause": {"fr": "Notification Windows quand le bot se met en pause tout seul (jamais pour F8 / F9).",

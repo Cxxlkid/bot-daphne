@@ -34,7 +34,20 @@ class TestVersions(unittest.TestCase):
         body = json.dumps({"tag_name": "v1.4",
                            "html_url": "https://github.com/Cxxlkid/bot-daphne/releases/tag/v1.4"})
         got = uc.fetch_latest(lambda req, timeout: FakeResp(body.encode()))
-        self.assertEqual(got, ("v1.4", "https://github.com/Cxxlkid/bot-daphne/releases/tag/v1.4"))
+        page = "https://github.com/Cxxlkid/bot-daphne/releases/tag/v1.4"
+        self.assertEqual(got, uc.Release("v1.4", page))          # pas de zip : la page seulement
+
+    def test_zip_de_la_version(self):
+        good = {"name": "BotDaphne.zip", "size": 76509654, "digest": "sha256:" + "a" * 64,
+                "browser_download_url": uc.HOST + "v1.6/BotDaphne.zip"}
+
+        def read(asset):
+            body = json.dumps({"tag_name": "v1.6", "assets": [{"name": "autre.txt"}, asset]})
+            return uc.fetch_latest(lambda r, timeout: FakeResp(body.encode()))
+        self.assertEqual(read(good)[2:], (good["browser_download_url"], 76509654, "a" * 64))
+        for bad in ({"digest": None}, {"digest": "md5:12"}, {"size": "x"}, {"name": "x.zip"},
+                    {"browser_download_url": "https://ailleurs.example/BotDaphne.zip"}):
+            self.assertEqual(read({**good, **bad}).url, "", bad)
 
     def test_hors_ligne_ou_reponse_bizarre(self):
         def offline(req, timeout):
@@ -48,13 +61,13 @@ class TestVersions(unittest.TestCase):
 
     def test_asynchrone(self):
         found = []
-        t = uc.check_async("v1.3", lambda tag, url: found.append(tag),
-                           fetch=lambda: ("v1.4", uc.PAGE))
+        t = uc.check_async("v1.3", lambda r: found.append(r.tag),
+                           fetch=lambda: uc.Release("v1.4", uc.PAGE))
         t.join(2)
         self.assertEqual(found, ["v1.4"])
         found.clear()
-        uc.check_async("v1.4", lambda tag, url: found.append(tag),
-                       fetch=lambda: ("v1.4", uc.PAGE)).join(2)
+        uc.check_async("v1.4", lambda r: found.append(r.tag),
+                       fetch=lambda: uc.Release("v1.4", uc.PAGE)).join(2)
         self.assertEqual(found, [])
         self.assertIsNone(uc.check_async("dev", lambda *a: found.append(a)))
 
@@ -79,13 +92,14 @@ class TestBandeau(unittest.TestCase):
             win.install.timer.stop()
             self.addCleanup(win.deleteLater)
         self.assertTrue(w.update_banner.isHidden())
-        w._show_update("v9.0", uc.PAGE)
+        w._show_update(uc.Release("v9.0", uc.PAGE))
+        self.assertTrue(w.update_banner.get.isHidden())     # pas de zip vérifiable
         self.assertFalse(w.update_banner.isHidden())
         self.assertIn("v9.0", w.update_banner.title.text())
         opened = []
         with mock.patch("app.gui.main_window.QDesktopServices.openUrl",
                         lambda url: opened.append(url.toString())):
-            w.update_banner.get.click()
+            w.update_banner.page.click()
         self.assertEqual(opened, [uc.PAGE])
 
     def test_reglage_coupe_la_verification(self):
