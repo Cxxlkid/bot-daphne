@@ -293,6 +293,7 @@ class SettingsTab(QWidget):
         s = self._section("sec_autostop")
         self._add(s, self._spin("stop_after_runs", 0, 9999, 1, tr("u_runs")))
         self._add(s, self._dspin("stop_after_minutes", 0, 1440, 15, tr("u_min"), 0))
+        self._add(s, self._check("auto_resume"))
 
     def _section_keys(self) -> None:
         s = self._section("sec_keys")

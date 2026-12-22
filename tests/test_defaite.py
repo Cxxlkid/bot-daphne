@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app.bot import recap  # noqa: E402
 from app.bot.config import Config  # noqa: E402
 from app.bot.flames import Flames  # noqa: E402
+from app.bot.machine import EXIT  # noqa: E402
 from app.bot.stats import Stats  # noqa: E402
 from app.vision.screens import Screen, classify  # noqa: E402
 from test_machine import T0, Sim  # noqa: E402
@@ -271,6 +272,85 @@ class TestFinDuTour(unittest.TestCase):
         s.bot.resume(s.t)
         s.run(Screen.DUNGEON_SELECT, 1)
         self.assertIn("fin du tour", s.bot.stopped)
+
+
+class TestErreurReseau(unittest.TestCase):
+    def test_retry_puis_ca_repart(self):
+        s = Sim()
+        s.run(Screen.CHEST_PROMPT, 1)
+        s.run(Screen.NETWORK_ERROR, 3)
+        self.assertEqual(s.act.names().count("Retry"), 1)
+        s.run(Screen.EXPLORATION, 70, moving=True)
+        self.assertIsNone(s.bot.paused)
+        s.run(Screen.NETWORK_ERROR, 3)                # bien plus tard : on repart de zéro
+        self.assertEqual(s.act.names().count("Retry"), 2)
+        self.assertEqual(s.bot.network_clicks, 1)
+
+    def test_pause_apres_dix_echecs(self):
+        s = Sim()
+        for _ in range(10):                           # le message disparaît puis revient
+            s.run(Screen.NETWORK_ERROR, 61)
+            s.run(Screen.UNKNOWN, 1)
+        self.assertEqual(s.act.names().count("Retry"), 10)
+        s.run(Screen.NETWORK_ERROR, 61)
+        self.assertIn("erreur réseau", s.bot.paused)
+        self.assertEqual(s.act.names().count("Retry"), 10)
+
+    def test_ne_perd_pas_le_tour(self):
+        s = Sim()
+        s.bot.m.objective = EXIT
+        s.run(Screen.NETWORK_ERROR, 3)
+        self.assertEqual(s.bot.m.objective, EXIT)
+
+
+class TestRepriseAutomatique(unittest.TestCase):
+    CFG = dict(auto_resume=True)
+
+    def paused(self, reason="écran inconnu", **cfg):
+        s = Sim(Config(**(cfg or self.CFG)))
+        s.run(Screen.BATTLE, 1, spd=True, auto=True)
+        s.bot.pause(reason, s.t)
+        return s
+
+    def test_decochee_par_defaut(self):
+        self.assertFalse(Config().auto_resume)
+        s = self.paused(auto_resume=False)
+        s.run(Screen.BATTLE, 400, spd=True, auto=True)
+        self.assertIsNotNone(s.bot.paused)
+
+    def test_repart_apres_cinq_minutes(self):
+        s = self.paused()
+        s.run(Screen.BATTLE, 290, spd=True, auto=True)
+        self.assertIsNotNone(s.bot.paused)
+        s.run(Screen.BATTLE, 15, spd=True, auto=True)
+        self.assertIsNone(s.bot.paused)
+
+    def test_attend_un_ecran_reconnu(self):
+        s = self.paused()
+        s.run(Screen.UNKNOWN, 400)
+        self.assertIsNotNone(s.bot.paused)
+        s.run(Screen.EXPLORATION, 3)
+        self.assertIsNone(s.bot.paused)
+
+    def test_jamais_apres_f8_defaite_ou_compagnon_mort(self):
+        for reason in ("touche pause", "souris bougée", "défaite avec 1 flamme allumée",
+                       "compagnon resté mort (essais ratés)"):
+            s = self.paused(reason)
+            s.run(Screen.BATTLE, 400, spd=True, auto=True)
+            self.assertIsNotNone(s.bot.paused, reason)
+
+    def test_trois_fois_par_tour(self):
+        s = self.paused()
+        for _ in range(3):
+            s.run(Screen.BATTLE, 303, spd=True, auto=True)
+            self.assertIsNone(s.bot.paused)
+            s.bot.pause("écran inconnu", s.t)
+        s.run(Screen.BATTLE, 400, spd=True, auto=True)
+        self.assertIsNotNone(s.bot.paused)
+        s.bot.resume(s.t)                             # F8, puis fin du tour : compteur à zéro
+        s.bot.m.objective = EXIT
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.bot.auto_resumes, 0)
 
 
 class TestFlammes(unittest.TestCase):

@@ -14,3 +14,12 @@
 - [x] **Défaite prise pour le mini-jeu des coffres** (22/12) : écran tout rouge
   + flammes jaunes = fausse jauge. 2 pauses chez le frère le 19/12 (52 min et
   6 h 33). Présent dans la v1.4 publiée.
+- [x] **Erreur réseau du jeu** (22/12) : clic « Retry » tout seul, de plus en
+  plus espacé (10 clics, ~6 min), puis pause.
+- [x] **Reprise automatique** (22/12), option décochée par défaut : 5 min après
+  une pause décidée par le bot, s'il reconnaît l'écran ; 3 fois au plus par
+  tour ; jamais après F8, la souris, une défaite ou un compagnon mort.
+- [x] **Mini-jeu** (22/12) : timing « maîtrisé » à 90 % au lieu de 95 %.
+
+Proposé, pas retenu pour l'instant : alerte Discord sur le téléphone.
+À essayer en jeu : tout ce qui précède.

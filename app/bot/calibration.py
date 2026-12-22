@@ -21,7 +21,9 @@ CALIBRATION_PATH = DATA / "calibration.json"
 
 OFFSETS_MS = (0, 4, 8, 12)
 MASTER_MIN_SAMPLES = 12      # clics minimum sur un décalage avant de lui faire confiance
-MASTER_MIN_SHARE = 0.95      # part minimale de la même réaction
+MASTER_MIN_SHARE = 0.90      # part minimale de la même réaction. 0,95 jusqu'au 22/12 :
+                             # jamais atteint chez le frère (28 sur 30 au mieux), d'où
+                             # 67 paris après 4 s d'attente en une séance
 BRAKE_KEEP = 50              # mesures de freinage gardées par vitesse
 REACTION_KEEP = 30           # réactions gardées par décalage (les plus récentes). Avant
                              # le 18/12 tout s'additionnait : chez le frère, 31 vieux « r1 »

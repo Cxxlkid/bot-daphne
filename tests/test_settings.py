@@ -35,7 +35,7 @@ CUSTOM = Config(
     game_window_title="Daphne (test)", profile="ghost_castle",
     chest_opener_slots=[6, 4, 5], opener_min_heart=40, opener_resume_heart=70,
     when_no_opener="stop", opener_refused_cooldown_min=90.0, flame_recharge_h=2.5,
-    flames_before_wait=3, flames_max=4, defeat_never_stop=True, revive_even_if_mc_dies=True, cure_poison=False, healer_slots=[3, 2], reward_click_interval_s=0.7,
+    flames_before_wait=3, flames_max=4, defeat_never_stop=True, auto_resume=True, revive_even_if_mc_dies=True, cure_poison=False, healer_slots=[3, 2], reward_click_interval_s=0.7,
     idle_detect_s=4.5, max_battle_duration_s=420.0, stop_after_runs=25,
     stop_after_minutes=90.0, pause_on_mouse_move=True,
     hotkeys={"start_pause": "F6", "stop": "F7", "stop_after_run": "F5"}, debug_save_screens=False,

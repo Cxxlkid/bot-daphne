@@ -630,7 +630,11 @@ class MainWindow(QMainWindow):
             self._show_stats(snap)
             title = should_notify(self.prev, snap)
             if title and (self.cfg is None or self.cfg.notify_involuntary_pause):
-                self.notify(title, snap.error or snap.reason)
+                text = snap.error or snap.reason
+                if snap.auto_resume_at:
+                    text += " — " + tr("auto_resume_around", h=time.strftime(
+                        "%H:%M", time.localtime(snap.auto_resume_at)))
+                self.notify(title, text)
             self._follow_window(self.prev, snap)
             if self.prev is not None and snap.last_run != self.prev.last_run \
                     and snap.state != "arret":
@@ -646,6 +650,8 @@ class MainWindow(QMainWindow):
         pause ou arrêt."""
         if not self.minimize_while_running or prev is None or prev.state == snap.state:
             return
+        if snap.state == "pause" and snap.auto_resume_at is not None:
+            return                  # la fenêtre cacherait l'écran que le bot doit relire
         if snap.state in ("pause", "arret"):
             self._restore()
         elif snap.state == "marche" and prev.state == "pause":
@@ -738,7 +744,11 @@ class MainWindow(QMainWindow):
         if self.alert.kind != kind or self.alert_since is None:
             self.alert_since = time.time()
         keys = self.cfg.hotkeys if self.cfg else self.settings.saved_cfg.hotkeys
-        self.alert.show_alert(kind, snap.error or snap.reason, self.alert_since,
+        text = snap.error or snap.reason
+        if snap.auto_resume_at:
+            text += " — " + tr("auto_resume_around",
+                               h=time.strftime("%H:%M", time.localtime(snap.auto_resume_at)))
+        self.alert.show_alert(kind, text, self.alert_since,
                               keys["start_pause"])
         if not self.alert.capture:
             # Capture prise par le bot au moment de la pause (rattachée à

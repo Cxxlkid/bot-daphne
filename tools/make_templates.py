@@ -48,6 +48,8 @@ SOURCES = {
     "dungeon_select": S1 / "00001_periodic.jpg",
     "map_close": ROOT / "captures/watch/2026-12-12_204000/204020_inconnu.jpg",
     "map_floors": ROOT / "captures/watch/2026-12-12_204000/204020_inconnu.jpg",
+    "network_error": REF / "50_erreur_reseau_retry_coffre.jpg",
+    "network_retry": REF / "50_erreur_reseau_retry_coffre.jpg",
     "defeat_rise": REF / "23_defaite_menu.webp",
     "defeat_accept": REF / "23_defaite_menu.webp",
     "spell_cost": REF / "25_sort_cible_empoisonne.webp",

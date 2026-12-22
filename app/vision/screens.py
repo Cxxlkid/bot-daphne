@@ -42,6 +42,7 @@ class Screen(str, Enum):
     BLESSING = "benediction"
     INVENTORY = "inventaire"
     ITEM_LIST = "liste_objets"
+    NETWORK_ERROR = "erreur_reseau"
     UNKNOWN = "inconnu"
 
 
@@ -157,6 +158,10 @@ def classify(frame: np.ndarray) -> ScreenState:
     sc["luminosite"] = round(float(gray.mean()), 1)
     if gray.mean() < 12 and gray.max() < 60:
         return ScreenState(Screen.LOADING, sc)
+
+    # Par-dessus n'importe quel écran (l'exploration reste reconnaissable derrière).
+    if ok("network_error") and ok("network_retry"):
+        return ScreenState(Screen.NETWORK_ERROR, sc)
 
     h, w = frame.shape[:2]
     l, t, r, b = DISARM_BAR.to_px(w, h)

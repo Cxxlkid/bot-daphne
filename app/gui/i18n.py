@@ -184,7 +184,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "sec_defeat": {"fr": "Défaite", "en": "Defeat"},
     "sec_poison": {"fr": "Poison", "en": "Poison"},
     "sec_revive": {"fr": "Résurrection d'un compagnon", "en": "Companion revival"},
-    "sec_autostop": {"fr": "Arrêt automatique", "en": "Automatic stop"},
+    "sec_autostop": {"fr": "Arrêt et reprise automatiques", "en": "Automatic stop and resume"},
     "sec_keys": {"fr": "Touches", "en": "Keys"},
     "sec_interface": {"fr": "Interface", "en": "Interface"},
     "sec_advanced": {"fr": "Avancé", "en": "Advanced"},
@@ -257,6 +257,14 @@ TEXTS: dict[str, dict[str, str]] = {
     "h_stop_after_runs": {"fr": "0 = jamais.", "en": "0 = never."},
     "f_stop_after_minutes": {"fr": "Après cette durée", "en": "After this duration"},
     "h_stop_after_minutes": {"fr": "0 = jamais.", "en": "0 = never."},
+    "f_auto_resume": {"fr": "Reprise automatique après une pause", "en": "Resume automatically after a pause"},
+    "h_auto_resume": {"fr": "Quand le bot s'est mis en pause tout seul, il réessaie après 5 min s'il "
+                            "reconnaît l'écran (3 fois au plus par tour). Jamais après F8, une "
+                            "défaite ou un compagnon resté mort.",
+                      "en": "When the bot paused by itself, it tries again after 5 min if it "
+                            "recognizes the screen (at most 3 times per run). Never after F8, a "
+                            "defeat or a dead companion."},
+    "auto_resume_around": {"fr": "nouvel essai vers {h}", "en": "trying again around {h}"},
     "f_key_start_pause": {"fr": "Pause / reprise", "en": "Pause / resume"},
     "h_key_start_pause": {"fr": "Marche même quand le jeu a le focus.", "en": "Works even when the game has focus."},
     "f_key_stop": {"fr": "Arrêt", "en": "Stop"},

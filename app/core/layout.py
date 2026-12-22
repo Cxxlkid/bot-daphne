@@ -120,6 +120,7 @@ BLESSING_MENU = Box("center", -220, -260, 440, 620)
 # Défaite : bouton « Rise again » (mesuré sur docs/reference-screens/23).
 # « Accept death » (juste en dessous) n'a volontairement AUCUNE position ici :
 # le bot ne doit jamais le cliquer. La flamme verte « + » en bas à droite non plus.
+NETWORK_RETRY = Box("center", -45, 48, 90, 36)     # « Retry », erreur réseau du jeu
 DEFEAT_RISE = Box("center", -120, -46, 240, 34)
 # Bande des flammes au-dessus du menu (3 flammes jaune-vert quand tout est rechargé).
 DEFEAT_FLAMES = Box("top_center", -200, 15, 400, 90)

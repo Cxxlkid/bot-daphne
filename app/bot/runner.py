@@ -159,6 +159,7 @@ class Snapshot:
     # refused_until (time.time), poisoned (True).
     party: dict = field(default_factory=dict)
     last_run: bool = False            # arrêt demandé à la fin du tour (F10)
+    auto_resume_at: float | None = None   # pause : nouvel essai prévu (time.time)
 
 
 def party_view(bot: Bot, now: float) -> dict[int, dict]:
@@ -225,7 +226,7 @@ class BotRunner:
         with self._lock:
             s = self._snap
             return Snapshot(s.state, s.reason, s.manual, dict(s.stats), list(s.flames_back),
-                            s.resume_at, s.started, s.error, dict(s.party), s.last_run)
+                            s.resume_at, s.started, s.error, dict(s.party), s.last_run, s.auto_resume_at)
 
     # ------------------------------------------------------------------ boucle
     def _handle(self, action: str, t: float, mouse: Mouse) -> None:
@@ -265,7 +266,9 @@ class BotRunner:
         snap = Snapshot(state, reason, self._manual and state in ("pause", "arret"),
                         asdict(self.stats), self.flames.recharge_times(time.time()),
                         resume_at, self._snap.started, self._snap.error,
-                        party_view(bot, now), bot.last_run)
+                        party_view(bot, now), bot.last_run,
+                        time.time() + (bot.auto_resume_at - now)
+                        if state == "pause" and bot.auto_resume_at is not None else None)
         with self._lock:
             self._snap = snap
 

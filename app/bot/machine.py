@@ -26,6 +26,17 @@ log = logging.getLogger("bot")
 
 DEBOUNCE_S = 0.3             # un écran doit être stable ce temps avant d'agir
 RETRY_S = 2.0                # délai minimal entre deux clics identiques
+# Erreur réseau du jeu : attente avant chaque clic « Retry » (~6 min en tout),
+# puis pause. Compteur remis à zéro après NETWORK_OK_S sans erreur.
+NETWORK_DELAYS_S = (2, 5, 10, 20, 30, 60, 60, 60, 60, 60)
+NETWORK_OK_S = 60.0
+# Option « reprise automatique » : le bot relit l'écran après une pause qu'il a
+# décidée seul. Jamais pour une pause voulue (F8, souris), une défaite (la
+# flamme en réserve est le choix de l'utilisateur) ou un compagnon mort.
+AUTO_RESUME_S = 300.0
+AUTO_RESUME_STABLE_S = 2.0
+AUTO_RESUME_MAX = 3          # par tour, sinon le bot tournerait en rond
+NO_AUTO_RESUME = ("touche pause", "souris bougée", "défaite", "compagnon")
 MAX_SAME_CLICKS = 3          # clics sans effet sur un même écran avant la pause
 FLOOR_RETRY_S = 15.0         # sélection d'étage : nouvel essai si rien ne se passe
 BUTTON_OFF_CONFIRM_S = 0.6  # Spd / Auto : éteint vu en continu au moins X s avant de cliquer.
@@ -223,6 +234,10 @@ class Bot:
         self.start = start
         self.paused: str | None = None    # raison de la pause, None = en marche
         self.stopped: str | None = None   # raison de l'arrêt
+        self.auto_resume_at: float | None = None   # pause : heure du nouvel essai (option)
+        self.auto_resumes = 0             # nouveaux essais depuis le dernier tour fini
+        self.network_clicks = 0           # « Retry » d'affilée
+        self.network_seen = -1e9          # dernière erreur réseau vue
         self.last_run = False             # F10 : arrêt à la prochaine sélection du niveau
 
     # ------------------------------------------------------------- contrôle
@@ -235,9 +250,29 @@ class Bot:
         log.warning("PAUSE : %s (F8 pour reprendre)", reason)
         if capture:
             self.incident(reason)
+        if self.cfg.auto_resume and self.resume_at is None \
+                and not reason.startswith(NO_AUTO_RESUME):
+            if self.auto_resumes < AUTO_RESUME_MAX:
+                self.auto_resume_at = now + AUTO_RESUME_S
+                log.info("  nouvel essai dans %.0f min si l'écran est reconnu.", AUTO_RESUME_S / 60)
+            else:
+                log.warning("  déjà %d reprises automatiques pendant ce tour : le bot attend F8.",
+                            self.auto_resumes)
+
+    def _auto_resume_ready(self, now: float, st: ScreenState) -> bool:
+        """Pause : est-ce le moment de réessayer ? (délai passé, écran reconnu
+        et stable)"""
+        if self.auto_resume_at is None or now < self.auto_resume_at:
+            return False
+        key = st.screen.value
+        if key != self.m.raw_key:
+            self.m.raw_key, self.m.raw_since = key, now
+        return (st.screen not in (Screen.UNKNOWN, Screen.LOADING)
+                and now - self.m.raw_since >= AUTO_RESUME_STABLE_S)
 
     def resume(self, now: float) -> None:
         log.info("Reprise.")
+        self.auto_resume_at = None
         if self.resume_at is not None:
             waited = max(0.0, now - (self._wait_start or now)) / 60
             if "fortitude" in self.wait_kinds:
@@ -318,6 +353,12 @@ class Bot:
             return
         if self.paused:
             if self.resume_at is None:
+                if not self._auto_resume_ready(now, st):
+                    return
+                self.auto_resumes += 1
+                log.info("Reprise automatique (%d/%d) après : %s.", self.auto_resumes,
+                         AUTO_RESUME_MAX, self.paused)
+                self.resume(now)
                 return
             if self.last_run:             # ces attentes se font à la sélection du niveau
                 self._stop_last_run()
@@ -389,6 +430,7 @@ class Bot:
             self.m.objective = self.route.objective()
         if screen == Screen.DUNGEON_SELECT and self.m.objective == EXIT:
             self.stats.runs += 1
+            self.auto_resumes = 0
             self.m.objective = CHEST
             log.info("=== Tour %d terminé. %s", self.stats.runs, self.stats.summary())
             if self.cfg.stop_after_runs and self.stats.runs >= self.cfg.stop_after_runs:
@@ -398,7 +440,8 @@ class Bot:
             self.m.defeat_wait_since = None
             self.dead_companion = None    # Rise again refait le combat : le compagnon revient
         if self.dead_companion and screen not in (Screen.BATTLE, Screen.UNKNOWN, Screen.REVIVE,
-                                                  Screen.LOADING, Screen.DEFEAT):
+                                                  Screen.LOADING, Screen.DEFEAT,
+                                                  Screen.NETWORK_ERROR):
             reason, self.dead_companion = self.dead_companion, None
             self.pause(reason, now)
         if screen == Screen.BLESSING:
@@ -1190,6 +1233,28 @@ class Bot:
         c.row_clicks = {}
         c.tab_at = now
         self._click(f"onglet perso {c.slot}", L.ITEM_TABS[c.slot], now)
+
+    def _on_network_error(self, now: float, st: ScreenState, idle: float) -> None:
+        """« An error has occurred. Please check your network connection… » :
+        clic « Retry », de plus en plus espacé, puis pause."""
+        if self.network_clicks and now - self.network_seen > NETWORK_OK_S:
+            self.network_clicks = 0
+        self.network_seen = now
+        last = max(self.m.screen_since, self.m.last_click.get("Retry", -1e9))
+        if self.network_clicks >= len(NETWORK_DELAYS_S):
+            if now - last > NETWORK_DELAYS_S[-1]:
+                n, self.network_clicks = self.network_clicks, 0
+                self.pause(f"erreur réseau du jeu : « Retry » cliqué {n} fois sans effet", now)
+            return
+        if now - last < NETWORK_DELAYS_S[self.network_clicks]:
+            return
+        self.network_clicks += 1
+        self._last_progress = now
+        log.warning("Erreur réseau du jeu : clic « Retry » (%d/%d).", self.network_clicks,
+                    len(NETWORK_DELAYS_S))
+        if self.network_clicks == 1:
+            self.stats.error("erreur réseau du jeu (« Retry »)")
+        self._click("Retry", L.NETWORK_RETRY, now)
 
     def _on_unknown(self, now: float, st: ScreenState, idle: float) -> None:
         if self._cleaning() and now - self.m.screen_since > CLEAN_UNKNOWN_S:

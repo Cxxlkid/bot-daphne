@@ -46,6 +46,10 @@ class TestJauge(unittest.TestCase):
             st = classify(im)
             self.assertEqual((st.screen, st.flames), (Screen.DEFEAT, flames), name)
 
+    def test_erreur_reseau(self):
+        for name in ("50_erreur_reseau_retry_coffre.jpg", "51_erreur_reseau_retry_exploration.jpg"):
+            self.assertEqual(classify(gauge(name)[0]).screen, Screen.NETWORK_ERROR, name)
+
     def test_pas_de_jauge_ailleurs(self):
         for name in ("34_mort_compagnon_gros_plan_rouge.jpg", "02_exploration_hud.webp",
                      "08_coffre_map_qui_ouvre.webp", "07_combat_auto_en_cours.webp"):

@@ -74,6 +74,7 @@ class Config:
     language: str = "fr"
     theme: str = "daphne"                   # daphne (défaut), abysse, graphite
     notify_involuntary_pause: bool = True
+    auto_resume: bool = False               # pause décidée par le bot : il réessaie après 5 min
     check_updates: bool = True              # au démarrage : nouvelle version sur GitHub ?
 
     def validate(self) -> list[str]:

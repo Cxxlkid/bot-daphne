@@ -46,6 +46,13 @@ class TestFenetreDesReactions(unittest.TestCase):
         self.assertEqual(c.counts(12), (30, 0))
         self.assertEqual(c.mastered(), (12, 0))
 
+    def test_seuil_de_maitrise(self):
+        # Frère, 20/12 : 28 r0 / 2 r1 à 12 ms, assez régulier ; 26 / 4 ne l'est pas.
+        for bad, expected in ((2, (12, 0)), (3, (12, 0)), (4, None)):
+            c = Calibration(Path(tempfile.mkdtemp()) / "calib.json")
+            c.data["reactions"] = {"12": [1] * bad + [0] * (30 - bad)}
+            self.assertEqual(c.mastered(), expected)
+
     def test_ancien_fichier_oublie_le_reste_garde(self):
         import json
         path = Path(tempfile.mkdtemp()) / "calib.json"

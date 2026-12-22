@@ -33,6 +33,8 @@ RULES: list[tuple[re.Pattern, str, str | None]] = [
     (re.compile(r"^=== Tour (\d+) terminé"), "ok", r"Tour \1 terminé"),
     (re.compile(r"^PAUSE : (.*?)(?: \(F\d+ pour reprendre\))?$"), "warn", r"Pause : \1"),
     (re.compile(r"^Reprise\.$"), "info", "Reprise"),
+    (re.compile(r"^Reprise automatique"), "info", None),
+    (re.compile(r"^Erreur réseau du jeu"), "warn", None),
     (re.compile(r"^ARRÊT : (.*)$"), "warn", r"Arrêt : \1"),
     (re.compile(r"^Arrêt à la fin du tour"), "info", None),
     (re.compile(r"^Erreur du programme : (.*)$"), "error", r"Erreur du programme : \1"),

@@ -137,6 +137,9 @@ T = {
     # « ▲ Floors ▼ » en bas. Le bot ne l'utilise pas : il la ferme.
     "map_close":      Template("map_close",      Box("center", -60, 482, 90, 26)),
     "map_floors":     Template("map_floors",     Box("center", -186, 352, 128, 30)),
+    # Erreur réseau du jeu : message et bouton « Retry » (les deux à la fois).
+    "network_error":  Template("network_error",  Box("center", -225, -66, 450, 28)),
+    "network_retry":  Template("network_retry",  Box("center", -35, 50, 70, 32)),
     # Défaite : menu « Rise again » / « Accept death » (les deux à la fois).
     "defeat_rise":    Template("defeat_rise",    Box("center", -80, -44, 160, 30)),
     "defeat_accept":  Template("defeat_accept",  Box("center", -85, 32, 170, 30)),
