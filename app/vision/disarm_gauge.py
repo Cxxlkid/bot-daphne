@@ -56,7 +56,11 @@ def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
     hsv = cv2.cvtColor(bar_bgr, cv2.COLOR_BGR2HSV)
     hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
 
-    red = ((hue < 8) | (hue > 170)) & (sat > 120) & (val > 40)
+    # Fond de la jauge : sur un vrai écran rouge (22/12, 24 % de PV), ses parties
+    # sombres tombent à 30–40 et la jauge était perdue en route (54 % de rouge au
+    # lieu de 74 %). Seuil 25 au lieu de 40 : 6 bandes gagnées sur 3 682, aucune
+    # perdue, aucune fausse jauge sur 1 076 captures.
+    red = ((hue < 8) | (hue > 170)) & (sat > 120) & (val > 25)
     orange = (hue >= 10) & (hue <= 30) & (sat > 150) & (val > 200)
     # Curseur : 255 d'habitude, mais ≈ 222–227 quand le perso principal est bas
     # en PV (écran rouge et trouble, coffre du 13/12 18:28 « curseur figé »).

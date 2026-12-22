@@ -45,6 +45,15 @@ class TestJauge(unittest.TestCase):
                 if not name.startswith("14"):      # curseur collé au bord de la jauge
                     self.assertAlmostEqual(g2.cursor_x, g.cursor_x, delta=2)
 
+    def test_vraie_jauge_ecran_rouge(self):
+        """Coffre du 22/12 à 24 % de PV : jauge perdue à partir de la 6e bande."""
+        z = np.load(REF.parent.parent / "tests" / "data" / "jauge_ecran_rouge.npz")
+        for strip, cursor in zip(z["strips"], z["cursor"]):
+            g = read_gauge(strip)
+            self.assertTrue(g.active, g)
+            self.assertEqual(len(g.zones), 1)
+            self.assertAlmostEqual(g.cursor_x, float(cursor), delta=2)
+
     def test_poison_ecran_rouge(self):
         for name, slots in (("27_poison_exploration.jpg", (5,)), ("47_poison_case3_frere.jpg", (3,)),
                             ("42_fortitude_basse_cadre_violet.jpg", ()), ("46_terreur_case5.jpg", ())):
