@@ -546,6 +546,8 @@ class UpdateBanner(QFrame):
         text.addWidget(self.title)
         text.addWidget(self.text)
         text.addWidget(self.bar)
+        buttons = QHBoxLayout()          # sous le texte : un message long reste entier
+        text.addLayout(buttons)
         row.addLayout(text, 1)
         self.get = QPushButton(tr("update_get"))
         self.get.setObjectName("primary")
@@ -555,7 +557,8 @@ class UpdateBanner(QFrame):
         self.later = QPushButton(tr("update_later"))
         self.later.clicked.connect(self._later)
         for b in (self.get, self.page, self.later):
-            row.addWidget(b, 0, Qt.AlignVCenter)
+            buttons.addWidget(b)
+        buttons.addStretch(1)
         self.busy = False
         self.one_click = False
         self.hide()

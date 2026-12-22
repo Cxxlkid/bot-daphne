@@ -24,6 +24,15 @@ PC PORTABLE / UN SEUL ÉCRAN
 - Elle revient toute seule à chaque pause (F8) et à l'arrêt (F9). Pour la
   rouvrir avant : cliquer sur son icône (la flamme) dans la barre des tâches.
 
+MISE À JOUR (à partir de la v1.5)
+- Quand une nouvelle version existe, un bandeau s'affiche au démarrage du bot :
+  cliquer sur « Mettre à jour ». Le bot télécharge, se ferme, puis se rouvre à
+  jour en moins d'une minute après le téléchargement. Réglages et
+  apprentissages sont gardés.
+- En cas de problème, l'ancienne version est remise toute seule (détail dans
+  logs\maj.txt). On peut toujours prendre le zip sur la page GitHub et le
+  décompresser par-dessus le dossier, bot fermé.
+
 PENDANT
 - F8 : pause / reprise.   F9 : arrêt.
 - F10 : finir le tour en cours puis s'arrêter (un 2e appui annule).

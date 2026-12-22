@@ -4,7 +4,7 @@ Bot de farm automatique pour **Wizardry Variants Daphne (PC)** : il enchaîne le
 
 ## Utilisation (le programme livré)
 
-1. Télécharger `BotDaphne_<date>.zip` (dernière version publiée), le décompresser où on veut.
+1. Télécharger [BotDaphne.zip](https://github.com/Cxxlkid/bot-daphne/releases/latest/download/BotDaphne.zip) (dernière version publiée), le décompresser où on veut. Ensuite, à partir de la v1.5, le bouton **Mettre à jour** du bot suffit.
 2. Lancer `BotDaphne.exe` (programme non signé : « Informations complémentaires » → « Exécuter quand même »).
 3. Premier lancement : l'onglet **Installation** s'ouvre. Suivre les 3 étapes, jeu lancé.
 4. Onglet **Réglages** : profil de farm, cases des ouvreurs et des healers.

@@ -24,6 +24,10 @@
 Proposé, pas retenu pour l'instant : alerte Discord sur le téléphone.
 À essayer en jeu : tout ce qui précède.
 
+- [x] **Mise à jour en un clic** (22/12) : bouton du bandeau, zip vérifié (SHA-256),
+  retour arrière automatique. Essayée avec le vrai exe : normale, nouvelle version
+  qui plante, fichier verrouillé, installeur abîmé. Sert à partir de la v1.5.
+
 - [x] **Écran rouge, perso principal bas en PV** (22/12) : à 16 % de PV, la
   jauge du mini-jeu devenait illisible (0 bande sur 1 498 avec la teinte
   mesurée, 1 498 après correction). Couleurs rétablies aussi pour le poison.
