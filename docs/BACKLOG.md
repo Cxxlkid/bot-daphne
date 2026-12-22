@@ -34,3 +34,11 @@ Proposé, pas retenu pour l'instant : alerte Discord sur le téléphone.
 - Soigner le groupe hors combat quand un perso est bas en PV, pour éviter des
   défaites (3 chez le frère le 19/12). Il faut des captures du sort de soin.
 - Alerte Discord sur le téléphone à chaque pause ou arrêt.
+
+## Essai réel de la v1.5 (22/12, 3 tours B1F → B2F)
+
+21 coffres, 16 mini-jeux : 15 réussis du 1er coup, 1 piège (réaction pas encore
+réapprise sur ce PC, code du clic inchangé). F10 : message et arrêt corrects.
+Un vrai écran rouge (24 % de PV) : jauge perdue en route, corrigé ensuite
+(seuil 25) et testé sur les bandes de ce coffre, pas revu en jeu. En combat
+rouge, « Auto » actif était pris pour éteint et recliqué : corrigé aussi.

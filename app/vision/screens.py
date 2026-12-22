@@ -101,7 +101,10 @@ def orange_ratio(frame: np.ndarray, box: Box) -> float:
     if not roi.size:
         return 0.0
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    m = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 30) & (hsv[..., 1] > 120) & (hsv[..., 2] > 150)
+    # Luminosité > 110 : sur un écran rouge, « Auto » actif s'assombrit (essai du
+    # 22/12 : 0,084 avec 150, pour un seuil de 0,08) et le bot l'éteignait en
+    # recliquant. Avec 110 : 0,37 ; un bouton éteint reste à 0.
+    m = (hsv[..., 0] >= 8) & (hsv[..., 0] <= 30) & (hsv[..., 1] > 120) & (hsv[..., 2] > 110)
     return float(m.mean())
 
 
@@ -227,8 +230,10 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("no_treasure"):
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
-        tint = red_tint_gain(frame)       # teinte franche seulement (noirs ≈ +30 à 16 % de PV)
-        sc["ecran_rouge"] = float(tint is not None and tint[0][2] > 10)
+        # Teinte franche seulement : blanc assombri d'un quart à 24 % de PV (vraie
+        # capture 52), contre 2 % au plus sur les écrans normaux un peu chauds.
+        tint = red_tint_gain(frame)
+        sc["ecran_rouge"] = float(tint is not None and tint[1][1] > 1.15)
         return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)),
                            stoned=tuple(stoned_slots(frame)),
                            route_error=ok("route_not_found"))

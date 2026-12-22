@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.core.layout import DISARM_BAR  # noqa: E402
 from app.vision.disarm_gauge import read_gauge  # noqa: E402
-from app.vision.screens import Screen, classify  # noqa: E402
+from app.vision.screens import AUTO_BOX, Screen, classify, orange_ratio
 
 REF = ROOT / "docs" / "reference-screens"
 
@@ -53,6 +53,19 @@ class TestJauge(unittest.TestCase):
             self.assertTrue(g.active, g)
             self.assertEqual(len(g.zones), 1)
             self.assertAlmostEqual(g.cursor_x, float(cursor), delta=2)
+
+    def test_vrai_ecran_rouge(self):
+        st = classify(cv2.imread(str(REF / "52_coffre_ecran_rouge_reel.jpg")))
+        self.assertEqual((st.poisoned, st.stoned, st.scores["ecran_rouge"]), ((), (), 1.0))
+
+    def test_auto_ecran_rouge(self):
+        """Combats du 22/12, écran rouge : Auto actif pris pour éteint."""
+        for name, on in (("53_combat_ecran_rouge_auto_actif.jpg", True),
+                         ("54_combat_ecran_rouge_auto_eteint.jpg", False)):
+            im = cv2.imread(str(REF / name))
+            st = classify(im)
+            self.assertEqual((st.screen, st.spd_on, st.auto_on), (Screen.BATTLE, True, on), name)
+            self.assertEqual(orange_ratio(im, AUTO_BOX) > 0.2, on)
 
     def test_poison_ecran_rouge(self):
         for name, slots in (("27_poison_exploration.jpg", (5,)), ("47_poison_case3_frere.jpg", (3,)),
