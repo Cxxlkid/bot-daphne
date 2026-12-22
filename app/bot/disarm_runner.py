@@ -176,10 +176,11 @@ def run_disarm(cap: GameCapture, mouse: Mouse, cfg: Config, calib: Calibration,
             # Coffre dur : pas de passage sûr → pari sur la réaction la plus fréquente.
             if not clicked_this_attempt and solver.bet_reaction is None and \
                     solver.phase == Phase.TRACK:
-                limit = cfg.disarm_bet_after_s if attempt == 1 else cfg.disarm_retry_bet_after_s
+                limit = calib.bet_after(cfg.disarm_bet_after_s if attempt == 1
+                                        else cfg.disarm_retry_bet_after_s)
                 if now - attempt_start > limit:
                     offset_ms, solver.bet_reaction, share = calib.best_bet()
-                    log.info("  mini-jeu : pas de passage sûr en %.0f s, pari sur réaction %d "
+                    log.info("  mini-jeu : pas de passage sûr en %.1f s, pari sur réaction %d "
                              "(décalage %d ms, ~%.0f %% de chances)",
                              limit, solver.bet_reaction, offset_ms, share * 100)
 

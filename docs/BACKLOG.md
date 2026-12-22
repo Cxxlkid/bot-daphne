@@ -19,7 +19,7 @@
 - [x] **Reprise automatique** (22/12), option décochée par défaut : 5 min après
   une pause décidée par le bot, s'il reconnaît l'écran ; 3 fois au plus par
   tour ; jamais après F8, la souris, une défaite ou un compagnon mort.
-- [x] **Mini-jeu** (22/12) : timing « maîtrisé » à 90 % au lieu de 95 %.
+- [x] **Mini-jeu** (22/12) : réaction régulière à 90 % : clic sûr d'abord, pari dès 1,5 s au lieu de 4 s.
 
 Proposé, pas retenu pour l'instant : alerte Discord sur le téléphone.
 À essayer en jeu : tout ce qui précède.

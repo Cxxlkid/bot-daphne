@@ -21,9 +21,13 @@ CALIBRATION_PATH = DATA / "calibration.json"
 
 OFFSETS_MS = (0, 4, 8, 12)
 MASTER_MIN_SAMPLES = 12      # clics minimum sur un décalage avant de lui faire confiance
-MASTER_MIN_SHARE = 0.90      # part minimale de la même réaction. 0,95 jusqu'au 22/12 :
-                             # jamais atteint chez le frère (28 sur 30 au mieux), d'où
-                             # 67 paris après 4 s d'attente en une séance
+MASTER_MIN_SHARE = 0.95      # part minimale de la même réaction : on vise l'arrêt exact d'office
+# Presque maîtrisé (28 sur 30 au mieux chez le frère, 67 paris après 4 s en une
+# séance) : le bot cherche d'abord un clic sûr (2 % de ratés), mais parie plus
+# tôt. Viser d'office à 90 % coûterait jusqu'à 10 % de ratés sur les zones
+# moyennes, là où un clic sûr existe.
+QUICK_BET_SHARE = 0.90
+QUICK_BET_S = 1.5
 BRAKE_KEEP = 50              # mesures de freinage gardées par vitesse
 REACTION_KEEP = 30           # réactions gardées par décalage (les plus récentes). Avant
                              # le 18/12 tout s'additionnait : chez le frère, 31 vieux « r1 »
@@ -65,7 +69,12 @@ class Calibration:
         lst.append(r)
         del lst[:-REACTION_KEEP]
 
-    def mastered(self) -> tuple[int, int] | None:
+    def bet_after(self, limit_s: float) -> float:
+        """Attente d'un clic sûr avant de parier : raccourcie si une réaction
+        est presque maîtrisée."""
+        return min(limit_s, QUICK_BET_S) if self.mastered(QUICK_BET_SHARE) else limit_s
+
+    def mastered(self, min_share: float = MASTER_MIN_SHARE) -> tuple[int, int] | None:
         """(décalage, réaction) si un décalage donne toujours la même réaction."""
         best = None
         for off in OFFSETS_MS:
@@ -75,7 +84,7 @@ class Calibration:
                 continue
             r, k = (0, n0) if n0 >= n1 else (1, n1)
             share = k / n
-            if share >= MASTER_MIN_SHARE and (best is None or share > best[2]):
+            if share >= min_share and (best is None or share > best[2]):
                 best = (off, r, share)
         return (best[0], best[1]) if best else None
 

@@ -47,11 +47,14 @@ class TestFenetreDesReactions(unittest.TestCase):
         self.assertEqual(c.mastered(), (12, 0))
 
     def test_seuil_de_maitrise(self):
-        # Frère, 20/12 : 28 r0 / 2 r1 à 12 ms, assez régulier ; 26 / 4 ne l'est pas.
-        for bad, expected in ((2, (12, 0)), (3, (12, 0)), (4, None)):
+        # Frère, 20/12 : 28 r0 / 2 r1 à 12 ms : clic sûr d'abord, mais pari dès 1,5 s ;
+        # 26 / 4 : pas assez régulier, attente normale. 29 / 1 : visée exacte d'office.
+        for bad, expected, wait in ((1, (12, 0), 1.5), (2, None, 1.5), (3, None, 1.5), (4, None, 4.0)):
             c = Calibration(Path(tempfile.mkdtemp()) / "calib.json")
             c.data["reactions"] = {"12": [1] * bad + [0] * (30 - bad)}
             self.assertEqual(c.mastered(), expected)
+            self.assertEqual(c.bet_after(4.0), wait)
+            self.assertEqual(c.bet_after(1.0), 1.0)
 
     def test_ancien_fichier_oublie_le_reste_garde(self):
         import json
