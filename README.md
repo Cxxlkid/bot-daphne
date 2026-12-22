@@ -8,7 +8,7 @@ Bot de farm automatique pour **Wizardry Variants Daphne (PC)** : il enchaîne le
 2. Lancer `BotDaphne.exe` (programme non signé : « Informations complémentaires » → « Exécuter quand même »).
 3. Premier lancement : l'onglet **Installation** s'ouvre. Suivre les 3 étapes, jeu lancé.
 4. Onglet **Réglages** : profil de farm, cases des ouvreurs et des healers.
-5. Jeu sur un écran, fenêtre du bot sur l'autre, puis **▷ Démarrer**. **F8** = pause / reprise, **F9** = arrêt.
+5. Jeu sur un écran, fenêtre du bot sur l'autre, puis **▷ Démarrer**. **F8** = pause / reprise, **F9** = arrêt, **F10** = arrêt à la fin du tour.
 
 Détails dans `LISEZ-MOI.txt`, livré avec le programme ([tools/LISEZ-MOI.txt](tools/LISEZ-MOI.txt)).
 

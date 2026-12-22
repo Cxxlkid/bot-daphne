@@ -1,4 +1,4 @@
-"""Raccourcis globaux (F8 marche/pause, F9 arrêt), lus même quand le jeu a
+"""Raccourcis globaux (F8 marche/pause, F9 arrêt, F10 arrêt à la fin du tour), lus même quand le jeu a
 le focus. Simple lecture de l'état des touches à chaque tour de boucle."""
 from __future__ import annotations
 

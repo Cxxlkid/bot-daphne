@@ -158,6 +158,7 @@ class Snapshot:
     # heart_read (dernière lecture), heart_age (s depuis la lecture),
     # refused_until (time.time), poisoned (True).
     party: dict = field(default_factory=dict)
+    last_run: bool = False            # arrêt demandé à la fin du tour (F10)
 
 
 def party_view(bot: Bot, now: float) -> dict[int, dict]:
@@ -216,11 +217,15 @@ class BotRunner:
     def request_stop(self) -> None:
         self._commands.put("stop")
 
+    def request_stop_after_run(self) -> None:
+        """Arrêt à la fin du tour ; annule la demande si elle est déjà faite."""
+        self._commands.put("stop_after_run")
+
     def snapshot(self) -> Snapshot:
         with self._lock:
             s = self._snap
             return Snapshot(s.state, s.reason, s.manual, dict(s.stats), list(s.flames_back),
-                            s.resume_at, s.started, s.error, dict(s.party))
+                            s.resume_at, s.started, s.error, dict(s.party), s.last_run)
 
     # ------------------------------------------------------------------ boucle
     def _handle(self, action: str, t: float, mouse: Mouse) -> None:
@@ -229,6 +234,8 @@ class BotRunner:
         if action == "stop":
             self._manual = True
             bot.stop("touche d'arrêt")
+        elif action == "stop_after_run":
+            bot.toggle_last_run()
         elif action in ("start_pause", "pause", "resume"):
             if bot.paused and action != "pause":
                 mouse.last_set = None
@@ -258,7 +265,7 @@ class BotRunner:
         snap = Snapshot(state, reason, self._manual and state in ("pause", "arret"),
                         asdict(self.stats), self.flames.recharge_times(time.time()),
                         resume_at, self._snap.started, self._snap.error,
-                        party_view(bot, now))
+                        party_view(bot, now), bot.last_run)
         with self._lock:
             self._snap = snap
 
@@ -336,8 +343,10 @@ class BotRunner:
         w, h = cap.size
         log.info("Bot lancé%s. Jeu %d×%d.%s", " en OBSERVATION (aucun clic)" if observe else "",
                  w, h, f" Journal : {self.log_path.name}" if self.log_path else "")
-        log.info("Profil « %s », ouvreur(s) %s. %s = pause/reprise, %s = arrêt.",
-                 PROFILES[cfg.profile].name, cfg.chest_opener_slots, cfg.hotkeys["start_pause"], cfg.hotkeys["stop"])
+        log.info("Profil « %s », ouvreur(s) %s. %s = pause/reprise, %s = arrêt, "
+                 "%s = arrêt à la fin du tour.",
+                 PROFILES[cfg.profile].name, cfg.chest_opener_slots, cfg.hotkeys["start_pause"],
+                 cfg.hotkeys["stop"], cfg.hotkeys["stop_after_run"])
         log.info("Cœur : %s ; plus d'ouvreur → fin du tour puis %s.",
                  f"pas d'ouverture sous {cfg.opener_min_heart}, reprise à {cfg.opener_resume_heart}"
                  if cfg.opener_min_heart else "contrôle désactivé",

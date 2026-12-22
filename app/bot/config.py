@@ -54,7 +54,8 @@ class Config:
     # Pause si la souris bouge : désactivé (13/12, un chat ou un petit geste
     # arrêtait le bot). Seules F8 / F9 mettent en pause ou arrêtent.
     pause_on_mouse_move: bool = False
-    hotkeys: dict[str, str] = field(default_factory=lambda: {"start_pause": "F8", "stop": "F9"})
+    hotkeys: dict[str, str] = field(default_factory=lambda: {
+        "start_pause": "F8", "stop": "F9", "stop_after_run": "F10"})
     debug_save_screens: bool = True
     # Mini-jeu de désamorçage.
     disarm_training: bool = True            # varier le moment du clic pour apprendre (§5.3 quater)
@@ -121,8 +122,8 @@ class Config:
         if self.stop_after_runs < 0 or self.stop_after_minutes < 0:
             errors.append("stop_after_runs / stop_after_minutes : 0 (jamais) ou plus")
         keys = [k.upper() for k in self.hotkeys.values()]
-        if set(self.hotkeys) != {"start_pause", "stop"}:
-            errors.append('hotkeys : "start_pause" et "stop"')
+        if set(self.hotkeys) != {"start_pause", "stop", "stop_after_run"}:
+            errors.append('hotkeys : "start_pause", "stop" et "stop_after_run"')
         if any(k not in [f"F{i}" for i in range(1, 13)] for k in keys):
             errors.append("hotkeys : touches F1 à F12")
         if len(set(keys)) != len(keys):
@@ -155,11 +156,22 @@ def _migrate(raw: dict, path: Path) -> bool:
     return True
 
 
+def _add_stop_after_run(raw: dict) -> None:
+    """Réglages d'avant la v1.5 : pas de touche « arrêt à la fin du tour ».
+    F10, ou la première touche libre si F10 sert déjà à autre chose."""
+    keys = raw.get("hotkeys")
+    if not isinstance(keys, dict) or set(keys) != {"start_pause", "stop"}:
+        return
+    used = {str(k).upper() for k in keys.values()}
+    keys["stop_after_run"] = next(k for k in ("F10", "F11", "F7") if k not in used)
+
+
 def load(path: Path = CONFIG_PATH) -> Config:
     if not path.exists():
         return Config()
     raw = json.loads(path.read_text(encoding="utf-8"))
     migrated = _migrate(raw, path)
+    _add_stop_after_run(raw)
     known = {f.name: f for f in fields(Config)}
     unknown = sorted(set(raw) - set(known))
     if unknown:

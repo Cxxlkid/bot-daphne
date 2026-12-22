@@ -48,6 +48,9 @@ class Row:
         self.error.hide()
 
 
+KEY_ACTIONS = ("start_pause", "stop", "stop_after_run")
+
+
 def check(cfg: Config) -> dict[str, str]:
     """Erreurs qui lient plusieurs champs, par réglage (texte traduit)."""
     errors: dict[str, str] = {}
@@ -57,8 +60,11 @@ def check(cfg: Config) -> dict[str, str]:
         errors["healer_slots"] = tr("err_healers_empty")
     if cfg.opener_min_heart and cfg.opener_resume_heart < cfg.opener_min_heart:
         errors["opener_resume_heart"] = tr("err_resume_below_min", n=cfg.opener_min_heart)
-    if cfg.hotkeys["start_pause"] == cfg.hotkeys["stop"]:
-        errors["key_stop"] = tr("err_keys_same")
+    seen: set[str] = set()
+    for action in KEY_ACTIONS:
+        if cfg.hotkeys[action] in seen:
+            errors[f"key_{action}"] = tr("err_keys_same")
+        seen.add(cfg.hotkeys[action])
     if not cfg.game_window_title.strip():
         errors["game_window_title"] = tr("err_title_empty")
     return errors
@@ -291,7 +297,7 @@ class SettingsTab(QWidget):
     def _section_keys(self) -> None:
         s = self._section("sec_keys")
         combos = {}
-        for action in ("start_pause", "stop"):
+        for action in KEY_ACTIONS:
             w = QComboBox()
             w.addItems(KEYS)
             w.setMinimumWidth(110)

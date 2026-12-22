@@ -34,6 +34,7 @@ RULES: list[tuple[re.Pattern, str, str | None]] = [
     (re.compile(r"^PAUSE : (.*?)(?: \(F\d+ pour reprendre\))?$"), "warn", r"Pause : \1"),
     (re.compile(r"^Reprise\.$"), "info", "Reprise"),
     (re.compile(r"^ARRÊT : (.*)$"), "warn", r"Arrêt : \1"),
+    (re.compile(r"^Arrêt à la fin du tour"), "info", None),
     (re.compile(r"^Erreur du programme : (.*)$"), "error", r"Erreur du programme : \1"),
     (re.compile(r"^Bot lancé"), "info", None),
     (re.compile(r"^Départ dans"), "info", None),

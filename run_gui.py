@@ -5,7 +5,7 @@ Usage :
     .venv\\Scripts\\python run_gui.py --observation    (aucun clic)
     .venv\\Scripts\\python run_gui.py --langue en      (textes en anglais)
 
-F8 = pause / reprise, F9 = arrêt, pendant que le bot tourne.
+F8 = pause / reprise, F9 = arrêt, F10 = arrêt à la fin du tour, pendant que le bot tourne.
 """
 from __future__ import annotations
 

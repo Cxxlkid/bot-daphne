@@ -296,14 +296,18 @@ class MainWindow(QMainWindow):
         self.btn_start = QPushButton(tr("btn_start"))
         self.btn_start.setObjectName("primary")
         self.btn_pause = QPushButton()
+        self.btn_last_run = QPushButton()
+        self.btn_last_run.setToolTip(tr("tip_last_run"))
         self.btn_stop = QPushButton()
         self.btn_stop.setObjectName("danger")
         self.btn_start.clicked.connect(self.start)
         self.btn_pause.clicked.connect(self.toggle_pause)
+        self.btn_last_run.clicked.connect(self.stop_after_run)
         self.btn_stop.clicked.connect(self.stop)
         self.btn_start.setIcon(icons.qicon("play", "primary_text"))
+        self.btn_last_run.setIcon(icons.qicon("runs", "text"))
         self.btn_stop.setIcon(icons.qicon("stop", "error"))
-        for b in (self.btn_start, self.btn_pause, self.btn_stop):
+        for b in (self.btn_start, self.btn_pause, self.btn_last_run, self.btn_stop):
             b.setIconSize(QSize(16, 16))
             b.setCursor(Qt.PointingHandCursor)
             status.addWidget(b)
@@ -502,6 +506,10 @@ class MainWindow(QMainWindow):
         if self.running() and self.runner is not None:
             self.runner.request_stop()
 
+    def stop_after_run(self) -> None:
+        if self.running() and self.runner is not None:
+            self.runner.request_stop_after_run()
+
     def _free_the_game(self, game) -> None:
         """La fenêtre ne doit pas recouvrir le jeu (la capture lit l'écran)."""
         c = game.client
@@ -646,6 +654,9 @@ class MainWindow(QMainWindow):
                                                h=time.strftime("%H:%M", time.localtime(snap.resume_at)))
         else:
             detail = snap.reason
+        last_run = snap is not None and snap.last_run and state != "arret"
+        if last_run:
+            detail = f"{detail} — {tr('last_run_on')}"
         self.state_detail.setText(detail)
         paused = state in ("pause", "attente")
         self.btn_pause.setText(tr("btn_resume" if paused else "btn_pause", key=keys["start_pause"]))
@@ -654,6 +665,9 @@ class MainWindow(QMainWindow):
             self.btn_pause.setProperty("icon_name", icon)
             self.btn_pause.setIcon(icons.qicon(icon, "text"))
         self.btn_stop.setText(tr("btn_stop", key=keys["stop"]))
+        self.btn_last_run.setText(tr("btn_last_run_cancel" if last_run else "btn_last_run",
+                                     key=keys["stop_after_run"]))
+        self.btn_last_run.setEnabled(alive and state != "demarrage")
         self.btn_start.setEnabled(not alive)
         self._show_profile(alive)
         self.btn_pause.setEnabled(alive and state != "demarrage")

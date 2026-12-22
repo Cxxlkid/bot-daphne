@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import os
+import json
 import sys
 import tempfile
 import unittest
@@ -37,7 +38,7 @@ CUSTOM = Config(
     flames_before_wait=3, flames_max=4, defeat_never_stop=True, revive_even_if_mc_dies=True, cure_poison=False, healer_slots=[3, 2], reward_click_interval_s=0.7,
     idle_detect_s=4.5, max_battle_duration_s=420.0, stop_after_runs=25,
     stop_after_minutes=90.0, pause_on_mouse_move=True,
-    hotkeys={"start_pause": "F6", "stop": "F7"}, debug_save_screens=False,
+    hotkeys={"start_pause": "F6", "stop": "F7", "stop_after_run": "F5"}, debug_save_screens=False,
     disarm_training=False, disarm_bet_after_s=3.5, disarm_retry_bet_after_s=6.0,
     revive="observe", revive_min_hp=0.65, revive_max_attempts=3, revive_pause_if_dead=False,
     language="en", theme="abysse", notify_involuntary_pause=False,
@@ -104,6 +105,14 @@ class TestSettings(unittest.TestCase):
         self.assertTrue(self.tab.rows["key_stop"].error.isVisible() or
                         self.tab.rows["key_stop"].error.text())
 
+    def test_anciens_reglages_sans_touche_fin_de_tour(self):
+        # config.json d'avant la v1.5 : deux touches seulement.
+        for old, new in ((("F8", "F9"), "F10"), (("F10", "F9"), "F11"), (("F10", "F11"), "F7")):
+            self.path.write_text(json.dumps({"hotkeys": {"start_pause": old[0], "stop": old[1]}}),
+                                 encoding="utf-8")
+            self.assertEqual(config_mod.load(self.path).hotkeys,
+                             {"start_pause": old[0], "stop": old[1], "stop_after_run": new})
+
     def test_verrouille_pendant_que_le_bot_tourne(self):
         self.tab.set_form(CUSTOM)
         self.tab.set_locked(True)
@@ -131,8 +140,12 @@ class TestSettings(unittest.TestCase):
 class TestConfigRules(unittest.TestCase):
     def test_nouvelles_regles(self):
         self.assertTrue(Config(chest_opener_slots=[5, 5]).validate())
-        self.assertTrue(Config(hotkeys={"start_pause": "F8", "stop": "F8"}).validate())
-        self.assertTrue(Config(hotkeys={"start_pause": "F13", "stop": "F9"}).validate())
+        def keys(a, b, c):
+            return Config(hotkeys={"start_pause": a, "stop": b, "stop_after_run": c}).validate()
+        self.assertFalse(keys("F8", "F9", "F10"))
+        self.assertTrue(keys("F8", "F8", "F10"))
+        self.assertTrue(keys("F8", "F9", "F9"))
+        self.assertTrue(keys("F13", "F9", "F10"))
         self.assertTrue(Config(language="de").validate())
         self.assertTrue(Config(idle_detect_s=0).validate())
         self.assertTrue(Config(game_window_title=" ").validate())

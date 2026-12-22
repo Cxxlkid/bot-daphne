@@ -219,6 +219,60 @@ class TestDefaite(unittest.TestCase):
         self.assertAlmostEqual((s.bot.resume_at - s.t) / 60, 150, delta=2)
 
 
+class TestFinDuTour(unittest.TestCase):
+    """F10 : finir le tour, puis s'arrêter à la sélection du niveau."""
+
+    def test_finit_le_tour_puis_s_arrete(self):
+        s = Sim()
+        s.run(Screen.BATTLE, 5, spd=True, auto=True)
+        s.bot.toggle_last_run()
+        s.run(Screen.BATTLE, 5, spd=True, auto=True)
+        self.assertIsNone(s.bot.stopped)              # le combat continue
+        finish_run(s)
+        self.assertIn("fin du tour", s.bot.stopped)
+        self.assertEqual(s.stats.runs, 1)             # le tour est compté
+        self.assertNotIn("étage", s.act.names())      # pas de nouveau tour
+
+    def test_deuxieme_appui_annule(self):
+        s = Sim()
+        s.bot.toggle_last_run()
+        s.bot.toggle_last_run()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertIsNone(s.bot.stopped)
+        self.assertEqual(s.act.names(), ["étage"])
+
+    def test_etage_tout_juste_clique(self):
+        s = Sim()
+        s.run(Screen.DUNGEON_SELECT, 1)               # clic « étage » : tour lancé
+        s.bot.toggle_last_run()
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertIsNone(s.bot.stopped)
+        s.run(Screen.LOADING, 3)
+        s.run(Screen.DUNGEON_SELECT, 20)
+        self.assertIn("fin du tour", s.bot.stopped)
+
+    def test_pendant_l_attente_des_flammes(self):
+        fl = Flames(None)
+        fl.uses = [T0 - 2 * H, T0 - 1 * H]
+        s = Sim(flames=fl)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertIn("flammes", s.bot.paused)
+        s.bot.toggle_last_run()
+        s.run(Screen.DUNGEON_SELECT, 0.5)
+        self.assertIn("fin du tour", s.bot.stopped)   # tour déjà fini : arrêt immédiat
+
+    def test_demande_gardee_apres_une_pause(self):
+        s = Sim()
+        s.run(Screen.BATTLE, 5, spd=True, auto=True)
+        s.bot.toggle_last_run()
+        s.bot.pause("touche pause", s.t)
+        s.run(Screen.BATTLE, 2)
+        self.assertIsNone(s.bot.stopped)
+        s.bot.resume(s.t)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertIn("fin du tour", s.bot.stopped)
+
+
 class TestFlammes(unittest.TestCase):
     def test_regle_par_defaut(self):
         f = Flames(None, 3.0, 2)

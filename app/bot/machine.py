@@ -223,6 +223,7 @@ class Bot:
         self.start = start
         self.paused: str | None = None    # raison de la pause, None = en marche
         self.stopped: str | None = None   # raison de l'arrêt
+        self.last_run = False             # F10 : arrêt à la prochaine sélection du niveau
 
     # ------------------------------------------------------------- contrôle
     def pause(self, reason: str, now: float, capture: bool = True) -> None:
@@ -278,6 +279,15 @@ class Bot:
         self.stats.stop_reason = reason
         log.info("ARRÊT : %s", reason)
 
+    def toggle_last_run(self) -> None:
+        """F10 : finir le tour, puis s'arrêter à la sélection du niveau. Un
+        2e appui annule. L'arrêt lui-même se décide dans `step`."""
+        self.last_run = not self.last_run
+        log.info("Arrêt à la fin du tour %s.", "demandé" if self.last_run else "annulé")
+
+    def _stop_last_run(self) -> None:
+        self.stop("fin du tour, comme demandé")
+
     # ---------------------------------------------------------------- outils
     def _click(self, name: str, box: Box, now: float) -> None:
         self.act.click(name, box)
@@ -308,6 +318,9 @@ class Bot:
             return
         if self.paused:
             if self.resume_at is None:
+                return
+            if self.last_run:             # ces attentes se font à la sélection du niveau
+                self._stop_last_run()
                 return
             if now < self.resume_at:
                 if now - self._last_wait_log >= WAIT_LOG_S:
@@ -412,6 +425,10 @@ class Bot:
             return
         if self.stone_exit:
             self.stop("pétrification : personne n'a pu soigner, groupe sorti du donjon")
+            return
+        # Étage tout juste cliqué : le tour est déjà lancé, on s'arrêtera au suivant.
+        if self.last_run and self._since_click("étage", now) >= FLOOR_RETRY_S:
+            self._stop_last_run()
             return
         if self.clean is not None and self.clean.finished:
             self._end_clean(now)

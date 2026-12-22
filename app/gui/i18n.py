@@ -95,6 +95,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_pause": {"fr": "Pause ({key})", "en": "Pause ({key})"},
     "btn_resume": {"fr": "Reprendre ({key})", "en": "Resume ({key})"},
     "btn_stop": {"fr": "Arrêter ({key})", "en": "Stop ({key})"},
+    "btn_last_run": {"fr": "Fin du tour ({key})", "en": "End of run ({key})"},
+    "btn_last_run_cancel": {"fr": "Annuler ({key})", "en": "Cancel ({key})"},
+    "tip_last_run": {"fr": "Finit le tour en cours, puis s'arrête à la sélection du niveau.",
+                     "en": "Finishes the current run, then stops at the level selection."},
+    "last_run_on": {"fr": "arrêt à la fin du tour", "en": "stopping after this run"},
     "state_idle": {"fr": "PRÊT", "en": "READY"},
     "state_demarrage": {"fr": "DÉMARRAGE…", "en": "STARTING…"},
     "state_marche": {"fr": "EN MARCHE", "en": "RUNNING"},
@@ -254,6 +259,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "h_key_start_pause": {"fr": "Marche même quand le jeu a le focus.", "en": "Works even when the game has focus."},
     "f_key_stop": {"fr": "Arrêt", "en": "Stop"},
     "h_key_stop": {"fr": "Le bot écrit son récap avant de s'arrêter.", "en": "The bot writes its summary before stopping."},
+    "f_key_stop_after_run": {"fr": "Arrêt à la fin du tour", "en": "Stop after this run"},
+    "h_key_stop_after_run": {"fr": "Le bot finit son tour, puis s'arrête à la sélection du niveau. "
+                                   "Un 2e appui annule.",
+                             "en": "The bot finishes its run, then stops at the level selection. "
+                                   "Press again to cancel."},
     "f_language": {"fr": "Langue", "en": "Language"},
     "h_language": {"fr": "Textes de la fenêtre (le journal reste en français).",
                    "en": "Window texts (the log stays in French)."},

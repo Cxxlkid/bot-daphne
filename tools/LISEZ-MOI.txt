@@ -26,6 +26,7 @@ PC PORTABLE / UN SEUL ÉCRAN
 
 PENDANT
 - F8 : pause / reprise.   F9 : arrêt.
+- F10 : finir le tour en cours puis s'arrêter (un 2e appui annule).
 - Le bot prend la souris : ne pas jouer en même temps (F8 d'abord).
 
 FICHIERS CRÉÉS À CÔTÉ DE BotDaphne.exe

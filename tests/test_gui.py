@@ -208,6 +208,14 @@ class TestWindow(unittest.TestCase):
         w.toggle_pause()
         self.assertTrue(wait_until(lambda: self.state() == "marche"))
 
+        w.stop_after_run()                                 # demande, puis annulation
+        self.assertTrue(wait_until(lambda: self.state() and w.prev.last_run))
+        self.assertIn("arrêt à la fin du tour", w.state_detail.text())
+        self.assertIn("Annuler", w.btn_last_run.text())
+        w.stop_after_run()
+        self.assertTrue(wait_until(lambda: self.state() and not w.prev.last_run))
+        self.assertIn("Fin du tour (F10)", w.btn_last_run.text())
+
         w.runner.bot.pause("cœur des ouvreurs illisible", time.perf_counter())
         self.assertTrue(wait_until(lambda: self.state() == "pause"))
         self.assertEqual(len(w.notifications), 1)          # pause involontaire : notification

@@ -4,7 +4,8 @@ Usage :
     .venv\\Scripts\\python run_bot.py                 (mode réel)
     .venv\\Scripts\\python run_bot.py --observation   (aucun clic : le bot dit ce qu'il ferait)
 
-Touches : F8 = pause / reprise, F9 = arrêt (aussi Ctrl+C dans la console).
+Touches : F8 = pause / reprise, F9 = arrêt (aussi Ctrl+C dans la console),
+F10 = arrêt à la fin du tour.
 Réglages : config.json. Journal : logs/. Récap pour l'utilisateur :
 logs/recap.txt. Ce que le bot apprend du mini-jeu : calibration.json.
 Flammes utilisées (Rise again) : flammes.json. La boucle elle-même est dans
