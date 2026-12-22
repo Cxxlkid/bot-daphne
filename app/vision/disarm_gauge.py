@@ -30,10 +30,29 @@ def _runs(mask_1d: np.ndarray, min_len: int) -> list[tuple[int, int]]:
     return [(int(s), int(e)) for s, e in zip(starts, ends) if e - s + 1 >= min_len]
 
 
+# Perso principal presque mort : l'écran s'assombrit et rougit. Mesuré à 16 % de
+# PV (captures 33 et 34) : un blanc de 234 tombe à (133, 131, 162) en BGR, donc
+# sous les seuils du curseur (185) et des zones (200) : jauge invisible. On
+# remonte alors la bande d'après son point le plus clair (≥ 201 sur 2 275 vraies
+# bandes sans teinte : elles ne sont jamais retouchées).
+TINT_BRIGHT = 200
+TINT_DARK = 110              # plus sombre : pas de jauge à cet endroit
+TINT_LOSS = np.array([.43, .44, .31])   # part perdue par canal (BGR) à cette teinte
+
+
+def untint(bar_bgr: np.ndarray) -> np.ndarray:
+    p = float(np.percentile(bar_bgr.max(axis=2), 99.5))
+    if p >= TINT_BRIGHT or p < TINT_DARK:
+        return bar_bgr
+    t = min(1.4, (255 - p) / (255 * TINT_LOSS[2]))
+    return np.clip(bar_bgr / (1 - t * TINT_LOSS), 0, 255).astype(np.uint8)
+
+
 def read_gauge(bar_bgr: np.ndarray) -> GaugeReading:
     h, w = bar_bgr.shape[:2]
     if h == 0 or w == 0:
         return GaugeReading(False)
+    bar_bgr = untint(bar_bgr)
     hsv = cv2.cvtColor(bar_bgr, cv2.COLOR_BGR2HSV)
     hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
 

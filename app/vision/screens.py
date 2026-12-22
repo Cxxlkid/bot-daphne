@@ -18,7 +18,7 @@ from app.core.layout import (BLESSING_MENU, CRYSTAL_MENU, STAIRS_B1F_AREA, DEFEA
 from app.vision.disarm_gauge import read_gauge
 from app.vision.inventory import PUT_REGION, ItemRow, read_rows
 from app.vision.spells import find_spell
-from app.vision.status import poisoned_slots, stoned_slots, stoned_targets
+from app.vision.status import poisoned_slots, red_tint_gain, stoned_slots, stoned_targets
 from app.vision.templates import T, find, match, roi_at_ref
 
 
@@ -227,6 +227,8 @@ def classify(frame: np.ndarray) -> ScreenState:
     if ok("no_treasure"):
         return ScreenState(Screen.NO_TREASURE, sc)
     if icons >= 3:
+        tint = red_tint_gain(frame)       # teinte franche seulement (noirs ≈ +30 à 16 % de PV)
+        sc["ecran_rouge"] = float(tint is not None and tint[0][2] > 10)
         return ScreenState(Screen.EXPLORATION, sc, poisoned=tuple(poisoned_slots(frame)),
                            stoned=tuple(stoned_slots(frame)),
                            route_error=ok("route_not_found"))

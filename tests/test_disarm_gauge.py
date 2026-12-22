@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -22,7 +23,36 @@ def gauge(name):
     return im, read_gauge(im[t:b, l:r])
 
 
+def red_tint(im, t=1.0):
+    """Écran rouge à 16 % de PV (t = 1) : blanc 234 → (133, 131, 162),
+    noir → (5, 0, 32) environ (captures 33 et 34)."""
+    out = im * (1 - t * np.array([.43, .44, .44])) + t * np.array([5, 0, 32.])
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 class TestJauge(unittest.TestCase):
+    def test_ecran_rouge(self):
+        for name in ("09_minijeu_desamorcage.webp", "14_coffre_drop_minijeu.webp",
+                     "45_minijeu_zones_larges.webp"):
+            im, g = gauge(name)
+            h, w = im.shape[:2]
+            l, t, r, b = DISARM_BAR.to_px(w, h)
+            for t0 in (.5, .75, 1.0, 1.2):
+                red = red_tint(im, t0)
+                g2 = read_gauge(red[t:b, l:r])
+                self.assertEqual(classify(red).screen, Screen.DISARM, (name, t0))
+                self.assertEqual(len(g2.zones), len(g.zones), (name, t0))
+                if not name.startswith("14"):      # curseur collé au bord de la jauge
+                    self.assertAlmostEqual(g2.cursor_x, g.cursor_x, delta=2)
+
+    def test_poison_ecran_rouge(self):
+        for name, slots in (("27_poison_exploration.jpg", (5,)), ("47_poison_case3_frere.jpg", (3,)),
+                            ("42_fortitude_basse_cadre_violet.jpg", ()), ("46_terreur_case5.jpg", ())):
+            im = cv2.imread(str(REF / name))
+            self.assertFalse(classify(im).scores["ecran_rouge"], name)
+            st = classify(red_tint(im))
+            self.assertEqual((st.poisoned, st.scores["ecran_rouge"]), (slots, 1.0), name)
+
     def test_zones_fines(self):
         for name in ("09_minijeu_desamorcage.webp", "14_coffre_drop_minijeu.webp"):
             im, g = gauge(name)

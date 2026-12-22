@@ -27,22 +27,54 @@ POISON_HUE_MIN = 128
 TERROR_WHITE_PX = 5
 
 
+# Écran rouge (perso principal presque mort) : les teintes glissent, un cadre
+# bleu-violet ou la terreur passent pour du poison, et les vraies bulles
+# disparaissent. On rétablit les couleurs d'après le blanc des textes de la
+# barre des persos, seulement s'il a rougi (écart rouge - vert ≤ 2 d'habitude).
+RED_TINT_MIN = 8
+
+
+def red_tint_gain(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """(noir, gain) par canal BGR à appliquer si l'écran est teinté de rouge,
+    sinon None. Le rouge s'ajoute aussi aux noirs (≈ +30 à 16 % de PV)."""
+    rois = [roi_at_ref(frame, L.HUD_CARDS[s])[::2, ::2].reshape(-1, 3) for s in range(1, 7)]
+    px = np.concatenate(rois).astype(float)
+    if not len(px):
+        return None
+    low = px.min(axis=1)
+    white = px[low >= np.percentile(low, 99)].mean(axis=0)
+    if white[2] - white[1] < RED_TINT_MIN:
+        return None
+    dark = np.percentile(px, 2, axis=0)
+    black = np.array([0, 0, max(0.0, dark[2] - dark[1])])
+    return black, 225 / np.maximum(white - black, 60)
+
+
 def _purple(roi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
     m = (hsv[..., 0] >= POISON_HUE_MIN) & (hsv[..., 0] <= 165) & (hsv[..., 1] > 50) & (hsv[..., 2] > 80)
     return hsv, m
 
 
-def purple_px(frame: np.ndarray, slot: int, boxes: dict | None = None) -> int:
+def _icon(frame: np.ndarray, slot: int, boxes: dict | None, gain: tuple | None) -> np.ndarray:
     roi = roi_at_ref(frame, (boxes or L.STATUS_ICONS)[slot])
+    if gain is None:
+        return roi
+    return np.clip((roi - gain[0]) * gain[1], 0, 255).astype(np.uint8)
+
+
+def purple_px(frame: np.ndarray, slot: int, boxes: dict | None = None,
+              gain: tuple | None = None) -> int:
+    roi = _icon(frame, slot, boxes, gain)
     if not roi.size:
         return 0
     return int(_purple(roi)[1].sum())
 
 
-def is_terror(frame: np.ndarray, slot: int, boxes: dict | None = None) -> bool:
+def is_terror(frame: np.ndarray, slot: int, boxes: dict | None = None,
+              gain: tuple | None = None) -> bool:
     """Le violet de cette case est-il le fantôme de la terreur (visage blanc) ?"""
-    roi = roi_at_ref(frame, (boxes or L.STATUS_ICONS)[slot])
+    roi = _icon(frame, slot, boxes, gain)
     if not roi.size:
         return False
     hsv, m = _purple(roi)
@@ -56,8 +88,10 @@ def is_terror(frame: np.ndarray, slot: int, boxes: dict | None = None) -> bool:
 def poisoned_slots(frame: np.ndarray, boxes: dict | None = None) -> list[int]:
     """Cases (1 à 6) des persos empoisonnés. `boxes` : zones des icônes
     (par défaut la barre du bas ; L.SPELL_TARGET_ICONS pour la fenêtre d'un sort)."""
+    gain = red_tint_gain(frame) if boxes is None else None
     return [s for s in range(1, 7)
-            if purple_px(frame, s, boxes) >= POISON_MIN_PX and not is_terror(frame, s, boxes)]
+            if purple_px(frame, s, boxes, gain) >= POISON_MIN_PX
+            and not is_terror(frame, s, boxes, gain)]
 
 
 # Pétrification (« Full-Stone », 14/12) : icône de pierre grise à côté du cœur

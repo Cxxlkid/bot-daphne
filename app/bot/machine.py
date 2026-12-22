@@ -30,6 +30,7 @@ RETRY_S = 2.0                # délai minimal entre deux clics identiques
 # puis pause. Compteur remis à zéro après NETWORK_OK_S sans erreur.
 NETWORK_DELAYS_S = (2, 5, 10, 20, 30, 60, 60, 60, 60, 60)
 NETWORK_OK_S = 60.0
+RED_CAPTURE_S = 600.0        # écran teinté de rouge : une capture toutes les 10 min au plus
 # Option « reprise automatique » : le bot relit l'écran après une pause qu'il a
 # décidée seul. Jamais pour une pause voulue (F8, souris), une défaite (la
 # flamme en réserve est le choix de l'utilisateur) ou un compagnon mort.
@@ -235,6 +236,7 @@ class Bot:
         self.paused: str | None = None    # raison de la pause, None = en marche
         self.stopped: str | None = None   # raison de l'arrêt
         self.auto_resume_at: float | None = None   # pause : heure du nouvel essai (option)
+        self.red_seen = -1e9              # dernière capture d'un écran teinté de rouge
         self.auto_resumes = 0             # nouveaux essais depuis le dernier tour fini
         self.network_clicks = 0           # « Retry » d'affilée
         self.network_seen = -1e9          # dernière erreur réseau vue
@@ -495,6 +497,10 @@ class Bot:
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
         self.seen_poisoned = st.poisoned          # seulement pour l'interface
+        if st.scores.get("ecran_rouge") and now - self.red_seen > RED_CAPTURE_S:
+            self.red_seen = now               # peu d'exemples réels : garder l'image
+            log.info("  écran teinté de rouge (perso principal bas en PV).")
+            self.incident("ecran rouge")
         if not st.poisoned and not st.stoned:
             self.cure_rounds = 0                  # poison et pierre partis
         if st.route_error and not self.m.route_msg:   # le message vient d'apparaître

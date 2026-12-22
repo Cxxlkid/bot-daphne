@@ -23,3 +23,14 @@
 
 Proposé, pas retenu pour l'instant : alerte Discord sur le téléphone.
 À essayer en jeu : tout ce qui précède.
+
+- [x] **Écran rouge, perso principal bas en PV** (22/12) : à 16 % de PV, la
+  jauge du mini-jeu devenait illisible (0 bande sur 1 498 avec la teinte
+  mesurée, 1 498 après correction). Couleurs rétablies aussi pour le poison.
+  Le bot garde quelques captures « ecran rouge » : presque aucun vrai exemple.
+
+## Plus tard (idées, à valider)
+
+- Soigner le groupe hors combat quand un perso est bas en PV, pour éviter des
+  défaites (3 chez le frère le 19/12). Il faut des captures du sort de soin.
+- Alerte Discord sur le téléphone à chaque pause ou arrêt.
