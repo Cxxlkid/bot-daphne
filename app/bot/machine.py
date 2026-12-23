@@ -75,6 +75,8 @@ CURE_MAX_TRIES = 2           # clics sur un même perso avant la pause (MP du he
 CURE_MAX_S = 150.0           # soin complet (fiche → sort → cible → retour) au-delà : pause
 POISON, STONE = "poison", "pétrification"
 SPELLS = {POISON: "LATUMOFIS", STONE: "REINIKUS"}
+CURE_CLEAR_S = 1.0           # personne d'atteint dans la fenêtre du sort sans avoir soigné : à confirmer
+FALSE_POISON_S = 600.0       # fausse alerte (fenêtre du sort) : case ignorée pendant ce temps
 CURE_MAX_ROUNDS = 2          # soins faits mais toujours empoisonné en exploration : pause
 # Liste des sorts : elle s'ouvre en BAS, et LATUMOFIS est tout en haut chez
 # kawarimono (test du 13/12 : 20 crans n'ont remonté que ~5 lignes). On
@@ -137,6 +139,7 @@ class Cure:
     started: float
     seen: tuple[int, ...]                 # cases atteintes vues en exploration
     kind: str = POISON                    # POISON ou STONE
+    clear_since: float | None = None      # personne d'atteint depuis (avant tout soin)
     done: bool = False                    # plus personne d'empoisonné dans la fenêtre du sort
     cured: set[int] = field(default_factory=set)
     target_clicks: dict[int, int] = field(default_factory=dict)
@@ -219,6 +222,7 @@ class Bot:
         self._defeat_ack = False          # F8 après une pause « défaite » : Rise again quand même
         self.wait_kinds: list[str] = []   # attente en cours : "fortitude", "flammes"
         self.cure: Cure | None = None     # soin du poison en cours
+        self.false_poison: dict[int, float] = {}   # case → fin de l'oubli après une fausse alerte
         self.cure_rounds = 0              # soins terminés sans que le poison parte
         self.seen_poisoned: tuple[int, ...] = ()   # dernières cases empoisonnées vues (interface)
         self.stone_exit = False           # pétrification sans soin possible : on sort puis arrêt
@@ -496,12 +500,13 @@ class Bot:
         self._click("étage", self.profile.start_button, now)
 
     def _on_exploration(self, now: float, st: ScreenState, idle: float) -> None:
-        self.seen_poisoned = st.poisoned          # seulement pour l'interface
+        poisoned = tuple(s for s in st.poisoned if now >= self.false_poison.get(s, 0.0))
+        self.seen_poisoned = poisoned             # seulement pour l'interface
         if st.scores.get("ecran_rouge") and now - self.red_seen > RED_CAPTURE_S:
             self.red_seen = now               # peu d'exemples réels : garder l'image
             log.info("  écran teinté de rouge (perso principal bas en PV).")
             self.incident("ecran rouge")
-        if not st.poisoned and not st.stoned:
+        if not poisoned and not st.stoned:
             self.cure_rounds = 0                  # poison et pierre partis
         if st.route_error and not self.m.route_msg:   # le message vient d'apparaître
             self.m.route_msg = True
@@ -526,10 +531,10 @@ class Bot:
                             since_click)
                 self.incident("minimap bouge sans arret")
         if st.stoned and not self.stone_exit:
-            self._start_cure(now, st, STONE)      # la pierre d'abord : elle tue
+            self._start_cure(now, st.stoned, STONE)      # la pierre d'abord : elle tue
             return
-        if st.poisoned and self.cfg.cure_poison and not self.stone_exit:
-            self._start_cure(now, st, POISON)
+        if poisoned and self.cfg.cure_poison and not self.stone_exit:
+            self._start_cure(now, poisoned, POISON)
             return
         if self.cure_only:
             self.stop("soin seul : plus de poison" if self.stats.poison_cures
@@ -995,10 +1000,9 @@ class Bot:
         return "reprise vers " + time.strftime("%H:%M", time.localtime(t + w)) if w else "pas d'attente"
 
     # ------------------------------------------------------------- poison
-    def _start_cure(self, now: float, st: ScreenState, kind: str = POISON) -> None:
+    def _start_cure(self, now: float, slots: tuple[int, ...], kind: str = POISON) -> None:
         """Exploration, groupe arrêté, quelqu'un d'empoisonné ou pétrifié : on
         ouvre la fiche du healer (clic sur sa carte en bas)."""
-        slots = st.stoned if kind == STONE else st.poisoned
         if self.cure_rounds >= CURE_MAX_ROUNDS:
             msg = (f"{kind} toujours là après {CURE_MAX_ROUNDS} soins "
                    f"(case(s) {', '.join(map(str, slots))})")
@@ -1049,6 +1053,9 @@ class Bot:
         if c.leaving and not c.done:
             c.leaving = False             # fiche fermée : on reprend avec le healer suivant
             self.cure = c
+            return
+        if c.done and c.kind == POISON and not c.cured:
+            self.cure_rounds = 0          # fausse alerte : rien n'a été soigné
             return
         if c.done:
             if c.kind == STONE:
@@ -1138,9 +1145,23 @@ class Bot:
         if self._since_click("cible", now) < CURE_CHECK_S:
             return
         hit = st.stoned if c.kind == STONE else st.poisoned
-        if not hit:
+        if hit:
+            c.clear_since = None
+        else:
+            if c.kind == POISON and not c.target_clicks:
+                # Personne à soigner : fausse alerte ? (laisser la fenêtre finir de s'afficher)
+                if c.clear_since is None:
+                    c.clear_since = now
+                if now - c.clear_since < CURE_CLEAR_S:
+                    return
             c.done = True
             c.cured |= set(c.target_clicks)
+            if c.kind == POISON:
+                # La fenêtre du sort fait foi : ces cases ne sont pas empoisonnées.
+                for s in set(c.seen) - c.cured:
+                    self.false_poison[s] = now + FALSE_POISON_S
+                    log.info("  case %d : fausse alerte, pas de poison ; ignorée %.0f min.",
+                             s, FALSE_POISON_S / 60)
             log.info("  plus personne d'atteint (%s) : fermeture (Échap ×2).", c.kind)
             self._esc(now)
             return

@@ -46,3 +46,15 @@ réapprise sur ce PC, code du clic inchangé). F10 : message et arrêt corrects.
 Un vrai écran rouge (24 % de PV) : jauge perdue en route, corrigé ensuite
 (seuil 25) et testé sur les bandes de ce coffre, pas revu en jeu. En combat
 rouge, « Auto » actif était pris pour éteint et recliqué : corrigé aussi.
+
+## v1.5.1 (rapport du frère, 22/12 : 7 h 50, 103 tours)
+
+- [x] **Cadre violet (fortitude basse) pris pour du poison** : 2 blocages,
+  46 min perdues. Les vraies bulles forment une seule tache (≥ 219 px), le
+  cadre des miettes (≤ 51 px) : seuil à 110. En plus, si la fenêtre du sort ne
+  montre personne d'atteint, c'est une fausse alerte : case ignorée 10 min, pas
+  de pause.
+- [ ] Captures « ecran rouge » de l'exploration : les 3 reçues sont l'effet
+  visuel de rencontre d'un combat, pas un perso bas en PV (sans conséquence).
+- Vu fonctionner : « Retry » réseau 4 fois sur 4, menu de défaite, F10,
+  2 résurrections du 1er coup, 246 mini-jeux sans piège.

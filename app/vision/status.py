@@ -19,6 +19,10 @@ POISON_MIN_PX = 60           # pixels violets (échelle 1080p) : icône ~130–2
 # couvre toute la zone : on la comptait comme du poison (917 px). À partir de
 # 128, elle tombe à moins de 10 px et les vraies bulles restent entières.
 POISON_HUE_MIN = 128
+# Les bulles forment UNE tache violette (219–300 px d'un seul tenant sur 8 vrais
+# cas) ; un cadre bleu-violet ne laisse que des miettes éparpillées (Abenius,
+# fortitude 42 à 49, 22/12 : 96–128 px au total mais 51 px au plus d'un tenant).
+POISON_MIN_BLOB = 110
 
 
 # Terreur (« Fear », 16/12) : fantôme au contour violet, comme les bulles du
@@ -71,6 +75,17 @@ def purple_px(frame: np.ndarray, slot: int, boxes: dict | None = None,
     return int(_purple(roi)[1].sum())
 
 
+def purple_blob_px(frame: np.ndarray, slot: int, boxes: dict | None = None,
+                   gain: tuple | None = None) -> int:
+    """Taille de la plus grande tache violette d'un seul tenant."""
+    roi = _icon(frame, slot, boxes, gain)
+    if not roi.size:
+        return 0
+    n, _, stats, _ = cv2.connectedComponentsWithStats(
+        _purple(roi)[1].astype(np.uint8), connectivity=4)
+    return int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
+
+
 def is_terror(frame: np.ndarray, slot: int, boxes: dict | None = None,
               gain: tuple | None = None) -> bool:
     """Le violet de cette case est-il le fantôme de la terreur (visage blanc) ?"""
@@ -91,6 +106,7 @@ def poisoned_slots(frame: np.ndarray, boxes: dict | None = None) -> list[int]:
     gain = red_tint_gain(frame) if boxes is None else None
     return [s for s in range(1, 7)
             if purple_px(frame, s, boxes, gain) >= POISON_MIN_PX
+            and purple_blob_px(frame, s, boxes, gain) >= POISON_MIN_BLOB
             and not is_terror(frame, s, boxes, gain)]
 
 

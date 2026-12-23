@@ -35,6 +35,8 @@ class TestCaptures(unittest.TestCase):
                  ("02_exploration_hud", Screen.EXPLORATION, ()),
                  # Joan Darku, fortitude basse (41) : cadre bleu-violet, PAS du poison (15/12).
                  ("42_fortitude_basse_cadre_violet", Screen.EXPLORATION, ()),
+                 # Abenius chez le frère, fortitude 49 : 2 pauses à tort le 22/12.
+                 ("55_fortitude_basse_cadre_violet_frere", Screen.EXPLORATION, ()),
                  # Terreur sur la case 5 (fantôme violet, visage blanc) : PAS du poison (16/12).
                  ("46_terreur_case5", Screen.EXPLORATION, ()),
                  # Vrai poison chez le frère (case 3, 17/12).
@@ -212,10 +214,45 @@ class TestSoin(unittest.TestCase):
             poisoned_explo(s)
             s.run(Screen.CHAR_SHEET, 1)
             s.run(Screen.SPELL_LIST, 1, spell_box=SPELL)
+            s.run(Screen.SPELL_TARGET, 2, poisoned=(2,))
             s.run(Screen.SPELL_TARGET, 2)
             s.run(Screen.SPELL_LIST, 1)
         poisoned_explo(s)
         self.assertIn("poison toujours là", s.bot.paused)
+
+    def _soin(self, s, vus, reels):
+        poisoned_explo(s, vus)
+        s.run(Screen.CHAR_SHEET, 1)
+        s.run(Screen.SPELL_LIST, 1, spell_box=SPELL)
+        if reels:
+            s.run(Screen.SPELL_TARGET, 2, poisoned=reels)
+        s.run(Screen.SPELL_TARGET, 2)
+        s.run(Screen.SPELL_LIST, 1)
+
+    def test_fausse_alerte_pas_de_pause(self):
+        s = Sim()                                 # 22/12 : cadre violet pris pour du poison
+        self._soin(s, (1,), ())
+        n = s.act.names().count("carte healer 2")
+        for _ in range(3):
+            poisoned_explo(s, (1,))               # toujours « vu » : ignoré, on continue
+        self.assertIsNone(s.bot.paused)
+        self.assertEqual(s.act.names().count("carte healer 2"), n)
+        self.assertEqual(s.bot.seen_poisoned, ())
+        self.assertEqual(s.stats.poison_cures, 0)
+        self._soin(s, (1, 3), (3,))               # un vrai poison sur une autre case : soigné
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        self.assertEqual(s.stats.poison_cures, 1)
+        self.assertIsNone(s.bot.paused)
+
+    def test_fenetre_lente_pas_une_fausse_alerte(self):
+        s = Sim()
+        poisoned_explo(s)
+        s.run(Screen.CHAR_SHEET, 1)
+        s.run(Screen.SPELL_LIST, 1, spell_box=SPELL)
+        s.run(Screen.SPELL_TARGET, 0.5)           # icône pas encore affichée
+        s.run(Screen.SPELL_TARGET, 2, poisoned=(2,))
+        self.assertIn("soigner case 2", s.act.names())
+        self.assertEqual(s.bot.false_poison, {})
 
     def test_plusieurs_poisons_dans_la_session(self):
         s = Sim()
