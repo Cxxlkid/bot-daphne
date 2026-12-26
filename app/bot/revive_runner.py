@@ -16,6 +16,11 @@ Déroulé (mesures du 13/12/2026, docs/CONCEPTION.md « Résurrection ») :
    dans l'orange et clique à cet instant moins la latence apprise.
 6. Réussite : l'interface se ferme sans perte de PV. Raté : les PV baissent ;
    le bot retente si les PV le permettent encore (`revive_max_attempts`).
+   Les cercles repartent seuls : sous `revive_min_hp`, il retente quand même
+   si un raté de plus ne peut pas tuer le perso principal (l'entrée du
+   mini-jeu, 163 PV, est déjà payée).
+7. L'interface ne se ferme PAS forcément seule (26/12 : 3 h 40 à 30 % de PV) :
+   `still_open` prévient la machine à états, qui met en pause.
 
 Chaque passage est enregistré (logs/revive/<date>/ : images du gros plan,
 rayons mesurés, clic, résultat) et la latence est apprise (revive_learn.py).
@@ -60,6 +65,9 @@ CHECK_EVERY_S = 0.25      # contrôle « ⊗ » + PV pendant le suivi
 DEFAULT_AIM = 6.0         # rayon visé (px de référence) si l'orange n'est pas mesuré
 LATE_S = 0.012            # clic prévu déjà passé de plus de X s : on attend le cercle suivant
 MAX_UNCLEAR = 4           # observations ambiguës d'affilée avant d'abandonner
+MISS_COST = 0.28          # PV perdus par raté (163 à 180 sur 652) tant qu'ils ne sont pas mesurés
+MISS_MARGIN = 0.03        # PV à garder en plus après un raté
+MAX_SPEEDUP = 1.4         # vitesse des 4 derniers points / vitesse de tout le passage, au plus
 SAVE_EVERY = 2            # images du gros plan gardées (1 sur N)
 
 
@@ -68,6 +76,7 @@ class ReviveResult:
     outcome: str        # reussi, rate, pv_trop_bas, ferme, observation, perso_mort, delai
     attempts: list[dict] = field(default_factory=list)
     duration_s: float = 0.0
+    still_open: bool = False    # l'interface est toujours là (attente dépassée)
 
     @property
     def revived(self) -> bool:
@@ -107,6 +116,14 @@ class RingTimer:
         v = float(np.polyfit(ts - ts[0], rs, 1)[0])
         if not self.vmin <= v <= self.vmax:
             return None
+        if len(self.run) > 4:
+            # Trou de capture : une vieille image puis des images rapprochées font
+            # croire à un cercle bien plus rapide (26/12 : 1840 px/s mesurés pour
+            # ≈ 1100, clic trop tôt, raté). On borne par la vitesse du passage.
+            t8, r8 = np.array(self.run[-8:]).T
+            v = max(v, MAX_SPEEDUP * float(np.polyfit(t8 - t8[0], r8, 1)[0]))
+            if v > self.vmax:
+                return None
         self.last_v = v
         t_click = t + (r - self.aim) / -v - self.latency
         return t_click if t_click - t <= self.horizon else None
@@ -157,6 +174,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
 
     def wait_closed(reason: str) -> str:
         """Ne rien faire jusqu'à la fermeture de l'interface (jamais Échap / ⊗)."""
+        nonlocal still_open
         log.info("  résurrection : %s, le bot attend que l'interface se ferme seule", reason)
         gone_since = None
         while now() < WAIT_CLOSE_MAX_S:
@@ -168,6 +186,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
             elif now() - gone_since > GONE_CONFIRM_S:
                 return "ferme"
             time.sleep(0.2)
+        still_open = True
         return "delai"
 
     def observe_rings(seconds: float) -> tuple[list[tuple[float, float]], list[float]]:
@@ -190,7 +209,10 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         return samples, oranges
 
     outcome: str | None = None
+    still_open = False
+    miss_cost = MISS_COST
     corpse_clicks = start_clicks = unclear = 0
+    started = False           # cercles vers le centre vus : entrée du mini-jeu payée
     try:
         visible, hp = check()
         note(f"debut hp={hp}")
@@ -199,7 +221,9 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         if not visible:
             outcome = "ferme"
         while outcome is None:
-            if (hp is None or hp < cfg.revive_min_hp) and not cfg.revive_even_if_mc_dies:
+            low = (hp is None or hp < cfg.revive_min_hp) and not cfg.revive_even_if_mc_dies
+            # Mini-jeu déjà payé et un raté de plus ne tue pas : on continue.
+            if low and not (started and hp is not None and hp > miss_cost + MISS_MARGIN):
                 outcome = "pv_trop_bas"
                 log.warning("Résurrection pas tentée : PV du perso principal %s, minimum "
                             "réglé %.0f %% (un raté coûte ≈ 180 PV). Le bot attend que "
@@ -236,9 +260,10 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
                 hp = hp_now
 
             if tr.kind != "in":
-                if tr.inward > 0 and tr.kind != "out":
+                if low or (tr.inward > 0 and tr.kind != "out"):
                     # Cercles vers le centre mêlés à du bruit : jamais de clic de
-                    # départ en plein mini-jeu, on réobserve (borné).
+                    # départ en plein mini-jeu, on réobserve (borné). PV bas : on ne
+                    # paie pas une nouvelle entrée non plus.
                     unclear += 1
                     if unclear > MAX_UNCLEAR:
                         outcome = "delai"
@@ -274,6 +299,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
                 continue
 
             # Mini-jeu lancé : on chronomètre le clic.
+            started = True
             lat_ms = learner.choose_latency()
             aim = max(4.0, min(30.0, orange * 0.5)) if orange is not None else DEFAULT_AIM
             timer = RingTimer(aim, lat_ms / 1000)
@@ -339,6 +365,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
                 visible, hp_after = check()
                 if hp is not None and hp_after is not None and hp_after < hp - HP_DROP:
                     result = "ko"
+                    miss_cost = max(0.2, hp - hp_after)
                     info["hp_after"] = round(hp_after, 3)
                     hp = hp_after
                 elif visible:
@@ -365,7 +392,7 @@ def run_revive(cap: GameCapture, mouse: Mouse, cfg: Config, learner: ReviveLearn
         _save(out_dir, trace, frames, {"outcome": outcome, "attempts": attempts,
                                        "game_size": [W, H], "observe": observe})
 
-    return ReviveResult(outcome or "ferme", attempts, duration)
+    return ReviveResult(outcome or "ferme", attempts, duration, still_open)
 
 
 def _save(out_dir: Path, trace: list, frames: list, info: dict) -> None:

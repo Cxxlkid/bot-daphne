@@ -37,6 +37,7 @@ RED_CAPTURE_S = 600.0        # écran teinté de rouge : une capture toutes les 
 AUTO_RESUME_S = 300.0
 AUTO_RESUME_STABLE_S = 2.0
 AUTO_RESUME_MAX = 3          # par tour, sinon le bot tournerait en rond
+REVIVE_MAX_PASSES = 4        # résurrection : passages sur la même interface avant la pause
 NO_AUTO_RESUME = ("touche pause", "souris bougée", "défaite", "compagnon")
 MAX_SAME_CLICKS = 3          # clics sans effet sur un même écran avant la pause
 FLOOR_RETRY_S = 15.0         # sélection d'étage : nouvel essai si rien ne se passe
@@ -205,6 +206,8 @@ class Bot:
         self.act = _Watched(act, self._progress)
         self.stats = stats
         self.disarm = disarm
+        self.revive_passes = 0           # passages sur l'interface de résurrection ouverte
+        self.revive_counted = False      # ce compagnon est déjà compté « resté mort »
         self.revive = revive              # mini-jeu de résurrection (None : pause à l'écran)
         self.dead_companion: str | None = None   # compagnon resté mort : pause après le combat
         self.incident = incident
@@ -422,6 +425,8 @@ class Bot:
             # Le combat est fini (exploration, coffre…) : le prochain sera un
             # nouveau combat, même s'il arrive quelques secondes après.
             self.m.last_battle_seen = -1e9
+        if screen not in (Screen.UNKNOWN, Screen.REVIVE):
+            self.revive_passes, self.revive_counted = 0, False
         if screen == Screen.EXPLORATION and self.cure is not None:
             self._end_cure()
         if screen == Screen.EXPLORATION:
@@ -889,6 +894,7 @@ class Bot:
         failed = any(a.get("result") == "ko" for a in attempts)
         if outcome == "reussi":
             self.stats.revives += 1
+            self.dead_companion = None
         elif outcome == "ferme" and not failed:
             # Interface fermée par le jeu sans raté vu (PV intacts) : 18/12, chez le
             # frère, elle s'est fermée 2 s après le clic de départ et personne
@@ -900,10 +906,28 @@ class Bot:
         elif outcome == "perso_mort":
             self.stats.error("résurrection ratée : perso principal mort")
         elif outcome != "observation":
-            self.stats.revives_missed += 1
+            still_open = getattr(res, "still_open", False)
+            self.revive_passes += 1
+            if still_open and self.revive_passes < REVIVE_MAX_PASSES and (
+                    outcome == "delai" or (outcome == "rate" and self.cfg.revive_even_if_mc_dies)):
+                log.info("  interface de résurrection toujours ouverte : nouvel essai.")
+                self.m.raw_key = None
+                self.m.screen = None
+                return
+            if not self.revive_counted:
+                self.stats.revives_missed += 1
+                self.revive_counted = True
             why = {"pv_trop_bas": "PV du perso principal trop bas pour tenter",
                    "rate": "essais ratés", "ferme": "interface fermée avant la fin",
                    "delai": "mini-jeu pas lancé"}.get(outcome, outcome)
+            if still_open:
+                # Elle ne se ferme pas seule (26/12 : 3 h 40 à attendre) : à l'utilisateur.
+                self.pause(f"compagnon mort, écran de résurrection toujours ouvert ({why}) : "
+                           "à toi de jouer", now)
+                self.revive_passes = 0
+                self.m.raw_key = None
+                self.m.screen = None
+                return
             self.stats.error(f"compagnon resté mort ({why})")
             if self.cfg.revive_pause_if_dead:
                 self.dead_companion = f"compagnon resté mort ({why}) : à toi de voir (retour en ville)"

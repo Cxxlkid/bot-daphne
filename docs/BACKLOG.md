@@ -58,3 +58,10 @@ rouge, « Auto » actif était pris pour éteint et recliqué : corrigé aussi.
   visuel de rencontre d'un combat, pas un perso bas en PV (sans conséquence).
 - Vu fonctionner : « Retry » réseau 4 fois sur 4, menu de défaite, F10,
   2 résurrections du 1er coup, 246 mini-jeux sans piège.
+
+## v1.5.2 (rapport de l'utilisateur, 26/12)
+
+- [x] **Résurrection bloquée 3 h 40** : 110 attentes d'affilée sans pause.
+  Maintenant : nouvel essai si un raté ne peut pas tuer, sinon pause avec alerte.
+- [x] Clic de résurrection trop tôt après un trou de capture : vitesse bornée.
+- [x] Récap : un compagnon resté mort n'est compté qu'une fois.

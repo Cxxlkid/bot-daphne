@@ -94,6 +94,16 @@ class TestChronometrage(unittest.TestCase):
         self.assertAlmostEqual(tc, expected, delta=0.004)
         self.assertLessEqual(tc - t, timer.horizon + 1e-9)
 
+    def test_trou_de_capture_ne_fait_pas_cliquer_trop_tot(self):
+        # 26/12 : trou de 40 ms, vitesse mesurée 1840 px/s pour ≈ 1100, raté.
+        timer = RingTimer(aim=30, latency_s=0.030)
+        for t, r in ((3.3512, 298.5), (3.3679, 289.5), (3.3844, 274.5), (3.402, 259.5),
+                     (3.4224, 244.5), (3.438, 229.5), (3.4526, 214.5), (3.4687, 202.5),
+                     (3.5091, 196.5), (3.5195, 163.5), (3.5343, 145.5), (3.5507, 115.5)):
+            tc = timer.feed(t, r)
+        self.assertGreater(timer.last_v, -1300)
+        self.assertGreater(tc, 3.585)                  # le clic raté était à 3,579
+
     def test_image_repetee_et_nouveau_cercle(self):
         timer = RingTimer(aim=10, latency_s=0.03)
         self.assertIsNone(timer.feed(0.00, 280))
@@ -194,6 +204,37 @@ class TestMachine(unittest.TestCase):
         s.run(Screen.EXPLORATION, 1)
         self.assertIn("compagnon resté mort", s.bot.paused or "")
         self.assertEqual(s.stats.revives_missed, 1)
+
+    def _ouverte(self, outcome, cfg=None):
+        s = self.sim(None, cfg)
+        s.revives = 0
+
+        def revive():
+            s.revives += 1
+            return SimpleNamespace(outcome=outcome, attempts=[], still_open=True)
+        s.bot.revive = revive
+        s.run(Screen.BATTLE, 1, spd=True, auto=True)
+        s.run(Screen.REVIVE, 60)
+        return s
+
+    def test_interface_jamais_fermee_pause(self):
+        # 26/12 : 110 attentes de 2 min d'affilée (3 h 40) sans pause.
+        s = self._ouverte("pv_trop_bas")
+        self.assertEqual(s.revives, 1)
+        self.assertIn("toujours ouvert", s.bot.paused or "")
+        self.assertEqual(s.stats.revives_missed, 1)
+        self.assertEqual(s.act.names().count("touche esc"), 0)
+        s.bot.resume(s.t if hasattr(s, "t") else 0)     # F8 sans rien changer : même compagnon
+        s.run(Screen.REVIVE, 5)
+        self.assertIsNotNone(s.bot.paused)
+        self.assertEqual(s.stats.revives_missed, 1)
+
+    def test_interface_ouverte_nouveaux_essais_bornes(self):
+        self.assertEqual(self._ouverte("delai").revives, 4)
+        self.assertEqual(self._ouverte("rate").revives, 1)
+        s = self._ouverte("rate", Config(revive_even_if_mc_dies=True))
+        self.assertEqual(s.revives, 4)
+        self.assertIsNotNone(s.bot.paused)
 
     def test_interface_fermee_sans_rate_pas_de_pause(self):
         # 18/12, PC du frère : fermée 2 s après le clic de départ, personne de mort.
