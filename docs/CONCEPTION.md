@@ -168,7 +168,8 @@ Le bot garde une petite mémoire : **objectif** (`COFFRE` ou `SORTIE`), compteur
 - `EXPLORATION` + objectif `COFFRE` → clic sur l'icône coffre (bas-droite du panneau minimap).
 - **Détection d'immobilité** : on compare la minimap (position/orientation de la flèche jaune) et la vue 3D entre plusieurs captures. Si rien ne bouge pendant ~3 s alors qu'on est en exploration → le perso est arrêté → **nouveau clic sur l'icône coffre**. Ce mécanisme unique couvre : la reprise après un combat, après un coffre drop raté, après un piège, etc.
 - On ne quitte l'étage **que** sur le message « No treasure chests can be found », jamais par supposition sur le nombre de coffres.
-- Garde-fou : au-delà de 5 relances sans mouvement ni message → **pause du bot** et capture enregistrée pour analyse (situation anormale, on ne sort pas en laissant des coffres).
+- Au-delà de 5 relances sans mouvement ni message (ou de 3 « route introuvable ») : **petit détour**, clic sur l'icône sortie, 3 s de marche, puis nouvel essai coffre. Si le groupe arrive quand même à la sortie, le tour est compté et le suivant démarre.
+- Garde-fou : après 3 détours sans trouver de coffre ni voir le message → **pause du bot** et capture enregistrée pour analyse (situation anormale, on ne sort pas en laissant des coffres).
 
 **Étape 3 — Combat**
 - `BATTLE_COMMAND` détecté :

@@ -65,8 +65,8 @@ def roi_at_ref(frame: np.ndarray, box: Box) -> np.ndarray:
 
 def match(frame: np.ndarray, tpl: Template) -> tuple[float, tuple[int, int]]:
     """(score, décalage dx, dy en px de référence par rapport à la position prévue)."""
-    roi = to_gray(roi_at_ref(frame, tpl.search_box()))
-    img = load_image(tpl.name)
+    roi = _prep(to_gray(roi_at_ref(frame, tpl.search_box())), tpl.prep)
+    img = _prep(load_image(tpl.name), tpl.prep)
     if roi.shape[0] < img.shape[0] or roi.shape[1] < img.shape[1]:
         return 0.0, (0, 0)
     res = cv2.matchTemplate(roi, img, cv2.TM_CCOEFF_NORMED)
@@ -129,8 +129,10 @@ T = {
     # Récompense : « You received » + petit bouton AUTO.
     "reward_text":    Template("reward_text",    Box("center", -232, 326, 140, 28), 0.65),
     "reward_auto":    Template("reward_auto",    Box("center", -272, 451, 80, 32), 0.65),
-    # Bandeau « No treasure chests can be found. »
-    "no_treasure":    Template("no_treasure",    Box("center", -175, 8, 350, 32), 0.6),
+    # Bandeau « No treasure chests can be found. » : à moitié transparent, il
+    # apparaît en fondu. En gris, un décor clair (glace de B1F) fait baisser le
+    # score ; en « tophat » il reste haut (sans message : 0,44 au plus).
+    "no_treasure":    Template("no_treasure",    Box("center", -175, 8, 350, 32), 0.6, prep="tophat"),
     # Sélection du donjon : sous-titre « Dungeon Select ».
     "dungeon_select": Template("dungeon_select", Box("top_center", -78, 100, 156, 26)),
     # Grande carte (ouverte par un clic sur la minimap) : « × Close » et
@@ -194,7 +196,7 @@ T = {
     "stone_icon":        Template("stone_icon",        Box("center", -155, 415, 23, 22), 0.9),
     # Message « The route to the destination cannot be found. » (capture du 14/12,
     # Zone 4 : coffres restants inaccessibles), au centre de l'exploration.
-    "route_not_found":   Template("route_not_found",   Box("center", -230, 16, 460, 32)),
+    "route_not_found":   Template("route_not_found",   Box("center", -230, 16, 460, 32), 0.6, prep="tophat"),
     "inv_title":         Template("inv_title",         Box("top_center", -52, 124, 104, 28)),
     "item_list_title":   Template("item_list_title",   Box("top_center", -50, 72, 100, 28)),
     "item_info":         Template("item_info",         Box("center", 231, -95, 24, 24), 0.75),

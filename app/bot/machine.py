@@ -25,6 +25,8 @@ from app.vision.screens import Screen, ScreenState
 log = logging.getLogger("bot")
 
 DEBOUNCE_S = 0.3             # un écran doit être stable ce temps avant d'agir
+MESSAGE_DEBOUNCE_S = 0.1     # bandeau « plus de coffre » / « route introuvable » : ne reste
+                             # qu'une seconde, deux images de suite suffisent
 RETRY_S = 2.0                # délai minimal entre deux clics identiques
 # Erreur réseau du jeu : attente avant chaque clic « Retry » (~6 min en tout),
 # puis pause. Compteur remis à zéro après NETWORK_OK_S sans erreur.
@@ -52,6 +54,11 @@ ROUTE_RETRY_S = 1.5          # « route introuvable » : nouvel essai après…
 ROUTE_MAX_ERRORS = 3         # … et arrêt au 3e message (2 nouveaux essais)
 FAR_CHEST_CLICKS = 2         # étage aux coffres lointains : clics sans bouger = fini
 MAX_NAV_CLICKS = 5           # clics coffre / sortie sans mouvement avant la pause
+DETOUR_MAX = 3               # coffre sans effet : petits détours vers la sortie avant la pause
+DETOUR_WALK_S = 3.0          # durée d'un détour, puis on reclique l'icône coffre
+NAV_PROOF_CLICKS = 3         # à partir de ce clic coffre sans effet, garder une image…
+NAV_PROOF_S = 0.7            # … prise ce temps après le clic, quand un message s'affiche
+NAV_PROOF_EVERY_S = 600.0
 MOVING_MAX_S = 45.0          # « en mouvement » plus longtemps sans clic du bot : la minimap
                              # change sans que le groupe bouge (PC du frère, 16/12 : écart ~20
                              # pendant 5 min, groupe à l'arrêt, pause « bloqué »). On relance.
@@ -178,6 +185,7 @@ class Memory:
     nav_clicks: int = 0                   # clics coffre/sortie sans mouvement
     route_msg: bool = False               # message « route introuvable » affiché
     route_errors: int = 0                 # messages « route introuvable » d'affilée
+    detour_at: float | None = None        # détour vers la sortie en cours depuis
     floor_clicks: int = 0
     battle_start: float = 0.0
     last_battle_seen: float = -1e9
@@ -225,6 +233,8 @@ class Bot:
         self._defeat_ack = False          # F8 après une pause « défaite » : Rise again quand même
         self.wait_kinds: list[str] = []   # attente en cours : "fortitude", "flammes"
         self.cure: Cure | None = None     # soin du poison en cours
+        self.nav_proof = -1e9                 # dernière image « clic coffre sans effet »
+        self.detours = 0                      # détours faits depuis le dernier coffre
         self.false_poison: dict[int, float] = {}   # case → fin de l'oubli après une fausse alerte
         self.cure_rounds = 0              # soins terminés sans que le poison parte
         self.seen_poisoned: tuple[int, ...] = ()   # dernières cases empoisonnées vues (interface)
@@ -311,7 +321,7 @@ class Bot:
     def refresh(self, now: float) -> None:
         """Repartir d'un écran frais (le jeu revient au premier plan) sans
         toucher à la pause ni aux attentes."""
-        self.m = Memory(objective=self.m.objective)
+        self.m = Memory(objective=self.m.objective, detour_at=self.m.detour_at)
         self._last_progress = now
         self.motion_reset(now)
 
@@ -396,7 +406,8 @@ class Bot:
         key = str(st)
         if key != self.m.raw_key:
             self.m.raw_key, self.m.raw_since = key, now
-        if now - self.m.raw_since < DEBOUNCE_S:
+        message = st.screen == Screen.NO_TREASURE or st.route_error
+        if now - self.m.raw_since < (MESSAGE_DEBOUNCE_S if message else DEBOUNCE_S) - 1e-6:
             return
 
         if self.cure and now - self.cure.started > CURE_MAX_S:
@@ -439,7 +450,10 @@ class Bot:
             # combat. La grande carte dira où l'on est.
             self.route.floor_unknown()
             self.m.objective = self.route.objective()
-        if screen == Screen.DUNGEON_SELECT and self.m.objective == EXIT:
+        arrived = self.m.objective == EXIT or self.detours > 0   # un détour a pu finir à la sortie
+        if screen in (Screen.CHEST_PROMPT, Screen.NO_TREASURE, Screen.DUNGEON_SELECT):
+            self.detours, self.m.detour_at = 0, None
+        if screen == Screen.DUNGEON_SELECT and arrived:
             self.stats.runs += 1
             self.auto_resumes = 0
             self.m.objective = CHEST
@@ -522,10 +536,24 @@ class Bot:
         if idle < MOVING_IDLE_S:
             self.m.nav_clicks = 0                 # le groupe bouge
             self.m.route_errors = 0
+        if self.m.detour_at is not None:
+            # Fin du détour, même après un combat : sinon le groupe irait à la sortie.
+            if now - max(self.m.detour_at, self.m.screen_since) >= DETOUR_WALK_S:
+                self.m.detour_at = None
+                self.m.nav_clicks = 1
+                self.act.click("icône coffre", L.ICON_CHEST)
+                self.m.last_click["déplacement"] = now
+            return
         # On compte l'immobilité depuis l'arrivée sur l'écran et depuis notre
         # dernier clic au plus tôt (le groupe met un instant à démarrer).
         since_click = min(now - self.m.screen_since, self._since_click("déplacement", now))
         waited = min(idle, since_click)
+        if (self.m.objective == CHEST and self.m.nav_clicks >= NAV_PROOF_CLICKS
+                and NAV_PROOF_S <= since_click < self.cfg.idle_detect_s
+                and now - self.nav_proof > NAV_PROOF_EVERY_S):
+            # Le message du jeu a disparu quand la pause arrive (29/12) : image prise ici.
+            self.nav_proof = now
+            self.incident("clic coffre sans effet")
         if waited < self.cfg.idle_detect_s:
             if since_click < MOVING_MAX_S or self.m.moving_forced >= MOVING_MAX_RELAUNCH:
                 return                            # au-delà : le garde-fou « bloqué » (5 min) décide
@@ -551,6 +579,8 @@ class Bot:
             self._chests_finished(f"{FAR_CHEST_CLICKS} clics sans bouger, coffres restants trop loin", now)
             return
         if self.m.nav_clicks >= MAX_NAV_CLICKS:
+            if self._detour(f"{MAX_NAV_CLICKS} clics sans mouvement", now):
+                return
             self.pause(f"{MAX_NAV_CLICKS} clics {self.m.objective.lower()} sans mouvement", now)
             return
         self.m.nav_clicks += 1
@@ -561,6 +591,21 @@ class Bot:
             box = L.ICON_CHEST if self.m.objective == CHEST else L.ICON_EXIT
             self.act.click(f"icône {self.m.objective.lower()}", box)
         self.m.last_click["déplacement"] = now
+
+    def _detour(self, why: str, now: float) -> bool:
+        """Coffre sans effet : marcher un peu vers la sortie, puis réessayer
+        d'ailleurs. Faux s'il ne cherche pas un coffre ou après DETOUR_MAX."""
+        if self.m.objective != CHEST or self.detours >= DETOUR_MAX:
+            return False
+        self.detours += 1
+        log.warning("Coffre : %s. Petit détour vers la sortie (%d/%d), puis nouvel essai.",
+                    why, self.detours, DETOUR_MAX)
+        self.m.detour_at = now
+        self.m.nav_clicks = 0
+        self.m.route_errors = 0
+        self.act.click("icône sortie", L.ICON_EXIT)
+        self.m.last_click["déplacement"] = now
+        return True
 
     def _on_no_treasure(self, now: float, st: ScreenState, idle: float) -> None:
         if self.m.objective == CHEST:
@@ -579,13 +624,15 @@ class Bot:
         """Message « The route to the destination cannot be found. » après un
         clic de déplacement. Sur un étage aux coffres lointains, en cherchant
         un coffre : les coffres sont finis. Sinon : 2 nouveaux essais espacés
-        de 1,5 s, puis arrêt avec erreur. Vrai si l'on a agi."""
+        de 1,5 s, puis un détour si l'on cherche un coffre, sinon arrêt avec erreur. Vrai si l'on a agi."""
         floor = self.route.current()
         if self.m.objective == CHEST and floor is not None and floor.far_chests:
             self._chests_finished("route introuvable vers les coffres restants", now)
             return True
         self.m.route_errors += 1
         if self.m.route_errors >= ROUTE_MAX_ERRORS:
+            if self._detour("route introuvable", now):
+                return True
             self.stop(f"route introuvable ({self.m.objective.lower()}) après "
                       f"{ROUTE_MAX_ERRORS - 1} nouveaux essais")
             return True

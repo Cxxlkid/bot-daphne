@@ -207,9 +207,66 @@ class TestGardeFous(unittest.TestCase):
     def test_clics_deplacement_sans_mouvement(self):
         s = Sim()
         s.run(Screen.EXPLORATION, 30)
-        self.assertEqual(s.act.names().count("icône coffre"), 5)
+        self.assertEqual(s.act.names()[:7], ["icône coffre"] * 5 + ["icône sortie", "icône coffre"])
+        self.assertIsNone(s.bot.paused)
+        s.run(Screen.EXPLORATION, 60)
+        self.assertEqual(s.act.names().count("icône sortie"), 3)
         self.assertIn("sans mouvement", s.bot.paused)
         self.assertTrue(s.incidents)
+
+    def test_image_gardee_apres_clics_coffre_sans_effet(self):
+        s = Sim()
+        s.run(Screen.EXPLORATION, 30)
+        self.assertEqual(s.incidents.count("clic coffre sans effet"), 1)
+
+    def test_message_plus_de_coffre_tres_bref(self):
+        s = Sim()
+        s.run(Screen.EXPLORATION, 3.5)
+        s.run(Screen.NO_TREASURE, 0.2)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+
+    def detour(self):
+        s = Sim()
+        while "icône sortie" not in s.act.names():
+            s.run(Screen.EXPLORATION, 0.1)
+            self.assertLess(s.t, 30)
+        return s
+
+    def test_detour_puis_plus_de_coffre(self):
+        s = self.detour()
+        s.run(Screen.EXPLORATION, 2.5, moving=True)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        s.run(Screen.EXPLORATION, 1, moving=True)          # reclique coffre en marchant
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+        self.assertEqual(s.bot.m.objective, CHEST)
+        s.run(Screen.NO_TREASURE, 0.5)
+        s.run(Screen.EXPLORATION, 3.5)
+        self.assertEqual(s.bot.m.objective, EXIT)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+
+    def test_detour_coupe_par_un_combat(self):
+        s = self.detour()
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        s.run(Screen.LOADING, 1)
+        s.run(Screen.BATTLE, 5, spd=True, auto=True)
+        s.run(Screen.EXPLORATION, 4, moving=True)          # le groupe repart vers la sortie
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+
+    def test_detour_garde_si_le_jeu_perd_le_premier_plan(self):
+        s = self.detour()
+        s.bot.refresh(s.t)
+        s.run(Screen.EXPLORATION, 4, moving=True)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+
+    def test_detour_arrive_a_la_sortie(self):
+        s = self.detour()
+        s.run(Screen.EXPLORATION, 1, moving=True)
+        s.run(Screen.LOADING, 2)
+        s.run(Screen.DUNGEON_SELECT, 1)
+        self.assertEqual(s.stats.runs, 1)
+        self.assertEqual(s.act.names()[-1], "étage")
+        self.assertEqual(s.bot.detours, 0)
 
     def test_mouvement_remet_le_compteur(self):
         s = Sim()
@@ -682,7 +739,7 @@ class TestRouteIntrouvable(unittest.TestCase):
         self.assertEqual(s.bot.m.objective, "SORTIE")
         self.assertEqual(s.act.names()[-1], "icône sortie")
 
-    def test_ailleurs_deux_essais_puis_arret(self):
+    def test_ailleurs_deux_essais_puis_detour(self):
         s = Sim()                                    # Alabaster B1F
         s.run(Screen.EXPLORATION, 4)
         self.assertEqual(s.act.names(), ["icône coffre"])
@@ -694,6 +751,19 @@ class TestRouteIntrouvable(unittest.TestCase):
         self.assertEqual(s.act.names().count("icône coffre"), 3)
         self.assertIsNone(s.bot.stopped)
         s.run(Screen.EXPLORATION, 0.5, route_error=True)
+        self.assertIsNone(s.bot.stopped)
+        self.assertEqual(s.act.names()[-1], "icône sortie")
+        s.run(Screen.EXPLORATION, 3.5, moving=True)
+        self.assertEqual(s.act.names()[-1], "icône coffre")
+
+    def test_vers_la_sortie_deux_essais_puis_arret(self):
+        s = Sim()
+        s.run(Screen.EXPLORATION, 4)
+        s.run(Screen.NO_TREASURE, 0.5)
+        s.run(Screen.EXPLORATION, 3.5)
+        for _ in range(3):
+            s.run(Screen.EXPLORATION, 0.5, route_error=True)
+            s.run(Screen.EXPLORATION, 1.5)
         self.assertIn("route introuvable", s.bot.stopped)
 
 
