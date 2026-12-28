@@ -59,6 +59,13 @@ rouge, « Auto » actif était pris pour éteint et recliqué : corrigé aussi.
 - Vu fonctionner : « Retry » réseau 4 fois sur 4, menu de défaite, F10,
   2 résurrections du 1er coup, 246 mini-jeux sans piège.
 
+## v1.5.3 (rapport de l'utilisateur, 29/12)
+
+- [x] **Pause « 5 clics coffre sans mouvement »** : petit détour vers la sortie, puis
+  nouvel essai coffre (3 fois avant la pause). Cause exacte non prouvée.
+- [x] Messages « plus de coffre » / « route introuvable » mieux lus sur décor clair.
+- [ ] À voir en jeu : l'icône coffre est-elle prise en compte pendant la marche ?
+
 ## v1.5.2 (rapport de l'utilisateur, 26/12)
 
 - [x] **Résurrection bloquée 3 h 40** : 110 attentes d'affilée sans pause.
